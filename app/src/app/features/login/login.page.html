@@ -51,7 +51,7 @@
 
       <label class="campo">
         <span>Usuario</span>
-        <input name="usuario" [(ngModel)]="usuario" autocomplete="username" placeholder="Tu usuario" />
+        <input name="usuario" [(ngModel)]="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tu usuario" />
       </label>
 
       <label class="campo">
@@ -70,7 +70,13 @@
         </div>
       </label>
 
-      <button type="submit" class="entrar">Entrar como {{ rol().nombre }}</button>
+      @if (error(); as mensaje) {
+        <p class="error" role="alert">{{ mensaje }}</p>
+      }
+
+      <button type="submit" class="entrar" [disabled]="cargando()">
+        {{ cargando() ? 'Entrando…' : 'Entrar como ' + rol().nombre }}
+      </button>
       <button type="button" class="olvide" (click)="olvide()">Olvidé mi contraseña</button>
     </form>
   </main>

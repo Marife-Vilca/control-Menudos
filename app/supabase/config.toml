@@ -1,0 +1,6 @@
+# Configuración mínima para la CLI de Supabase (solo para desplegar funciones).
+project_id = "yukjuikmyaclonlbddsk"
+
+[functions.admin-usuarios]
+# La función valida la sesión por su cuenta (compatible con las claves nuevas sb_publishable_).
+verify_jwt = false

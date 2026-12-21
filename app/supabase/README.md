@@ -8,6 +8,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 4. `0004_mercado_caja_gastos.sql`: proveedores y compras del mercado, gastos y caja diaria.
 5. `0005_admin_canastas_auditoria.sql`: canastas y registro de movimientos (auditoría).
 6. `0006_permisos.sql`: permisos de las tablas para usuarias con sesión (nadie sin sesión ve nada).
+7. `0007_perfiles_usuario.sql`: nombre de usuario para entrar sin correo.
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.
@@ -19,4 +20,16 @@ Después de crear cada usuaria en Authentication → Users, dale su rol:
 ```sql
 insert into public.perfiles (user_id, nombre, rol)
 values ('<id de la usuaria>', 'Nombre', 'camal');
+```
+
+## Función `admin-usuarios`
+
+Crea usuarias, cambia rol, activa/desactiva y cambia contraseñas. Solo responde a una admin activa.
+La clave secreta la pone Supabase dentro de la función; no está en el código.
+
+Para publicarla (desde la carpeta `app`):
+
+```powershell
+npx supabase login
+npx supabase functions deploy admin-usuarios --project-ref yukjuikmyaclonlbddsk --no-verify-jwt
 ```
