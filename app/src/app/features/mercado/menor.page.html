@@ -1,0 +1,76 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Venta por menor</h1><span class="sub">Por soles, por kilo o varias cosas juntas</span></div>
+  <div class="segmentado" role="tablist" aria-label="Forma de venta">
+    <button type="button" role="tab" [class.on]="modo() === 'soles'" (click)="modo.set('soles')">Por soles</button>
+    <button type="button" role="tab" [class.on]="modo() === 'kilo'" (click)="modo.set('kilo')">Por kilo</button>
+    <button type="button" role="tab" [class.on]="modo() === 'varias'" (click)="modo.set('varias')">Varias cosas</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+
+<div class="dos">
+  <section class="tarjeta col">
+    @switch (modo()) {
+      @case ('soles') {
+        <div class="fila-paso"><h2 class="paso__titulo">Montos rápidos</h2><button type="button" class="btn btn--chico btn--borde" (click)="editando.set(!editando())">{{ editando() ? 'Listo' : 'Editar' }}</button></div>
+        <div class="rapidos">
+          @for (r of rapidos(); track r.id) {
+            <div class="rapido">
+              <button type="button" class="rapido__btn" [disabled]="editando()" (click)="anotarSoles(r.monto)">S/ {{ r.monto }}</button>
+              @if (editando()) { <input class="ln-in" inputmode="decimal" aria-label="Editar monto rápido" [value]="r.monto" (change)="editarRapido(r, val($event))" /> }
+            </div>
+          }
+        </div>
+        <h2 class="paso__titulo">Otro monto</h2>
+        <div class="pantallita"><span>S/</span><span>{{ display() || '0' }}</span></div>
+        <div class="teclado">
+          @for (k of teclas; track k) { <button type="button" [attr.aria-label]="k === '⌫' ? 'Borrar' : k" (click)="tecla(k)">{{ k }}</button> }
+        </div>
+        <button type="button" class="btn btn--sombra btn--ancho btn--alto" (click)="anotarSoles()">Anotar venta</button>
+      }
+      @case ('kilo') {
+        <h2 class="paso__titulo">¿Qué producto?</h2>
+        <div class="chips">
+          @for (p of productos(); track p.id) { <button type="button" class="chip-prod" [class.on]="p.id === prodKilo()?.id" (click)="elegirKilo(p)">{{ p.nombre }}</button> }
+        </div>
+        <div class="form-caja">
+          <label class="campo">Kilos<input inputmode="decimal" [value]="kKg()" (input)="kKg.set(val($event))" /></label>
+          <label class="campo">Precio por kilo<input inputmode="decimal" [value]="kPrecio()" (input)="kPrecio.set(val($event))" /></label>
+        </div>
+        <div class="formula"><span>{{ kKg() || 0 }} kg × S/ {{ kPrecio() || 0 }}</span><strong>{{ soles(kTotal()) }}</strong></div>
+        <button type="button" class="btn btn--sombra btn--ancho btn--alto" (click)="anotarKilo()">Anotar venta</button>
+      }
+      @case ('varias') {
+        <h2 class="paso__titulo">Toca cada cosa que lleva</h2>
+        <div class="chips">
+          @for (p of productos(); track p.id) { <button type="button" class="chip-prod" (click)="agregarCarrito(p)">+ {{ p.nombre }}</button> }
+        </div>
+        @for (c of carrito(); track $index; let i = $index) {
+          <div class="ln ln--fila">
+            <span class="ln__nombre">{{ c.p.nombre }}</span>
+            <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="kg" aria-label="Kilos" [value]="c.kg" (input)="cambiarCarrito(i, { kg: val($event) })" />
+            <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Monto" [value]="c.soles" (input)="cambiarCarrito(i, { soles: val($event) })" />
+            <button type="button" class="mini-btn" aria-label="Quitar" (click)="quitarCarrito(i)">✕</button>
+          </div>
+        }
+        <div class="formula"><span>{{ carrito().length }} cosa{{ carrito().length === 1 ? '' : 's' }}</span><strong>{{ soles(vTotal()) }}</strong></div>
+        <button type="button" class="btn btn--sombra btn--ancho btn--alto" (click)="anotarVarias()">Cobrar todo junto</button>
+      }
+    }
+  </section>
+
+  <aside class="lado resumen-lado">
+    <div class="resumen-lado__cab"><span class="resumen-lado__sub">Hoy · {{ ventas().length }} venta{{ ventas().length === 1 ? '' : 's' }}</span><span class="resumen-lado__total">{{ soles(totalDia()) }}</span></div>
+    <div class="resumen-lado__cuerpo">
+      @for (v of ventas(); track v.id) {
+        <div class="fila">
+          <span class="muted hora">{{ hora(v) }}</span>
+          <span class="fila__txt"><strong>{{ soles(v.total) }}</strong><br /><small class="muted">{{ detalle(v) }}</small></span>
+          <button type="button" class="mini-btn" aria-label="Borrar venta" (click)="borrar(v)">✕</button>
+        </div>
+      } @empty { <p class="vacio">Todavía no hay ventas hoy.</p> }
+    </div>
+  </aside>
+</div>

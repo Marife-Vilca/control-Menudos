@@ -1,0 +1,59 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Hola, {{ auth.perfil()?.nombre ?? 'Mercado' }}</h1><span class="sub">{{ rango() }}</span></div>
+  <div class="segmentado" role="tablist" aria-label="Periodo">
+    <button type="button" role="tab" [class.on]="periodo() === 'semana'" (click)="periodo.set('semana')">Semana</button>
+    <button type="button" role="tab" [class.on]="periodo() === 'mes'" (click)="periodo.set('mes')">Mes</button>
+  </div>
+  <a routerLink="/mercado/mayor" class="btn btn--sombra">+ Venta por mayor</a>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid kpi-grid--cinco" aria-label="Resumen">
+  <div class="kpi kpi--rol"><span class="kpi__label">Ventas</span><span class="kpi__valor">{{ soles(k().total) }}</span><span class="kpi__sub">{{ k().sub }}</span></div>
+  <div class="kpi"><span class="kpi__label">Tu ganancia</span><span class="kpi__valor">{{ soles(k().ganancia) }}</span></div>
+  <a routerLink="/mercado/gastos" class="kpi"><span class="kpi__label">Gastos del negocio</span><span class="kpi__valor">{{ soles(k().negocio) }}</span></a>
+  <a routerLink="/mercado/gastos" class="kpi"><span class="kpi__label">Gastos de la casa</span><span class="kpi__valor">{{ soles(k().casa) }}</span></a>
+  <a routerLink="/mercado/cuentas" class="kpi kpi--arena"><span class="kpi__label">Por cobrar</span><span class="kpi__valor">{{ soles(k().porCobrar) }}</span><span class="kpi__sub">{{ k().nDeben }} cliente{{ k().nDeben === 1 ? '' : 's' }} →</span></a>
+</section>
+
+<div class="grilla">
+  <section class="tarjeta">
+    <h2>{{ periodo() === 'semana' ? 'Ventas por día de mercado' : 'Ventas por semana' }}</h2>
+    @if (barras().length) {
+      <div class="columnas">@for (d of barras(); track d.etiqueta) { <div class="columna"><span class="columna__monto">{{ d.monto }}</span><div class="columna__barra" [style.height.px]="d.alto"></div></div> }</div>
+      <div class="columnas-etq">@for (d of barras(); track d.etiqueta) { <span>{{ d.etiqueta }}</span> }</div>
+    } @else { <p class="vacio">Sin ventas en este periodo.</p> }
+  </section>
+  <section class="tarjeta">
+    <h2>¿Cuánto aporta cada cliente?</h2>
+    @for (a of aporte(); track a.c.id) {
+      <div class="barra-prov">
+        <app-avatar [nombre]="a.c.nombre" [color]="a.c.color" [tam]="28" />
+        <span class="barra-prov__nombre">{{ a.c.nombre }}</span>
+        <div class="barra-prov__fondo"><div class="barra-prov__barra" [style.width.%]="a.ancho" style="background: var(--c)"></div></div>
+        <span class="barra-prov__n barra-prov__n--ancho">{{ a.txt }}</span>
+      </div>
+    } @empty { <p class="vacio">Sin ventas por mayor en este periodo.</p> }
+  </section>
+</div>
+
+<div class="grilla">
+  <section class="tarjeta">
+    <h2>Tu ganancia</h2>
+    <div class="linea"><span class="muted">Vendiste</span><strong>{{ soles(k().total) }}</strong></div>
+    <div class="linea"><span class="muted">− Camal</span><strong>{{ soles(k().camal) }}</strong></div>
+    <div class="linea"><span class="muted">− Gastos</span><strong>{{ soles(k().negocio) }}</strong></div>
+    <div class="total-rol"><span>= Ganancia</span><span>{{ soles(k().ganancia) }}</span></div>
+  </section>
+  <section class="tarjeta">
+    <div class="fila-tarjeta"><h2 class="auto">Clientes que deben</h2><a routerLink="/mercado/cuentas" class="ver">Ver cuentas →</a></div>
+    @for (d of deben(); track d.c!.id) {
+      <div class="fila">
+        <app-avatar [nombre]="d.c!.nombre" [color]="d.c!.color" [tam]="36" />
+        <span class="fila__txt"><strong>{{ d.c!.nombre }}</strong><br /><small class="muted">{{ d.dias }}</small></span>
+        <strong>{{ soles(d.debe) }}</strong>
+      </div>
+    } @empty { <p class="vacio">✓ Nadie debe.</p> }
+  </section>
+</div>

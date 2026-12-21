@@ -42,7 +42,17 @@ export const routes: Routes = [
     { path: 'ventas', loadComponent: () => import('./features/camal/ventas.page').then((m) => m.VentasPage) },
     { path: 'config', loadComponent: () => import('./features/camal/config.page').then((m) => m.ConfigPage) },
   ]),
-  seccion('mercado'),
+  seccion('mercado', [
+    { path: '', pathMatch: 'full', loadComponent: () => import('./features/mercado/inicio.page').then((m) => m.MercadoInicioPage) },
+    { path: 'mayor', loadComponent: () => import('./features/mercado/mayor.page').then((m) => m.MayorPage) },
+    { path: 'menor', loadComponent: () => import('./features/mercado/menor.page').then((m) => m.MenorPage) },
+    { path: 'cuentas', loadComponent: () => import('./features/mercado/cuentas.page').then((m) => m.CuentasPage) },
+    { path: 'compras', loadComponent: () => import('./features/mercado/compras.page').then((m) => m.ComprasPage) },
+    { path: 'gastos', loadComponent: () => import('./features/mercado/gastos.page').then((m) => m.GastosPage) },
+    { path: 'caja', loadComponent: () => import('./features/mercado/caja.page').then((m) => m.CajaPage) },
+    { path: 'clientes', loadComponent: () => import('./features/mercado/clientes.page').then((m) => m.ClientesPage) },
+    { path: 'productos', loadComponent: () => import('./features/mercado/productos.page').then((m) => m.ProductosPage) },
+  ]),
   seccion('especial'),
   seccion('admin', [
     { path: 'usuarios', loadComponent: () => import('./features/admin/usuarios.page').then((m) => m.UsuariosPage) },
