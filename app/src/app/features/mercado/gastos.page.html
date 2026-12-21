@@ -1,0 +1,59 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Gastos</h1><span class="sub">{{ fechaTxt }}</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid" aria-label="Gastos de la semana">
+  <div class="kpi kpi--rol"><span class="kpi__label">Negocio · semana</span><span class="kpi__valor">{{ soles(semNeg()) }}</span></div>
+  <div class="kpi kpi--arena"><span class="kpi__label">Casa · semana</span><span class="kpi__valor">{{ soles(semCasa()) }}</span></div>
+  <div class="kpi"><span class="kpi__label">Hoy</span><span class="kpi__valor">{{ soles(hoyTotal()) }}</span></div>
+</section>
+
+<div class="dos">
+  <section class="tarjeta col">
+    <h2 class="paso__titulo">¿Qué pagaste?</h2>
+    <div class="segmentado segmentado--gris segmentado--doble" role="tablist" aria-label="Tipo de gasto">
+      <button type="button" role="tab" [class.on]="cat() === 'negocio'" (click)="cat.set('negocio')">Negocio</button>
+      <button type="button" role="tab" [class.on]="cat() === 'casa'" (click)="cat.set('casa')">Casa</button>
+    </div>
+    <div class="fila-paso"><span class="etiqueta paso__titulo">Marca los que pagaste</span>
+      <button type="button" class="btn btn--chico btn--borde" (click)="editando.set(!editando())">{{ editando() ? 'Listo' : 'Editar montos' }}</button></div>
+    <div class="atajos">
+      @for (a of atajos()[cat()]; track a.id) {
+        <div class="atajo-caja">
+          <button type="button" class="atajo" [class.on]="marcados().has(a.id)" [attr.aria-pressed]="marcados().has(a.id)" (click)="alternar(a)">
+            <span class="atajo__txt"><span>{{ a.nombre }}</span><small>{{ soles(a.monto) }}</small></span><span class="atajo__check" aria-hidden="true">✓</span>
+          </button>
+          @if (editando()) { <input class="ln-in" inputmode="decimal" [attr.aria-label]="'Monto de ' + a.nombre" [value]="a.monto" (change)="editar(a, val($event))" /> }
+        </div>
+      }
+    </div>
+    <div class="ln__campos">
+      <input class="ln-in" placeholder="Otro (ej. gas)" aria-label="Otro gasto" [value]="otroNombre" (input)="otroNombre = val($event)" />
+      <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Monto" [value]="otroMonto" (input)="otroMonto = val($event)" />
+      <button type="button" class="btn btn--chico btn--borde" (click)="agregarOtro()">+ Agregar</button>
+    </div>
+    @if (pend().length) {
+      <div class="pendiente">
+        <div class="linea"><strong>Por guardar</strong><strong>{{ soles(pendTotal()) }}</strong></div>
+        <div class="chips">@for (g of pend(); track $index) { <span class="chip" [class.chip--arena]="g.cat === 'casa'">{{ g.nombre }} {{ soles(g.monto) }}</span> }</div>
+        <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="guardar()">
+          {{ guardando() ? 'Guardando…' : 'Guardar ' + pend().length + ' gasto' + (pend().length === 1 ? '' : 's') }}</button>
+      </div>
+    }
+    @if (recien()) { <span class="aviso-rol" role="status">✓ Gastos guardados</span> }
+  </section>
+
+  <aside class="lado tarjeta">
+    <h2>Guardados hoy</h2>
+    @for (g of hoyLista(); track g.id) {
+      <div class="fila">
+        <span class="chip" [class.chip--arena]="g.categoria === 'casa'">{{ g.categoria === 'casa' ? 'Casa' : 'Negocio' }}</span>
+        <span class="fila__txt">{{ g.descripcion }}</span>
+        <strong>{{ soles(g.monto) }}</strong>
+        <button type="button" class="mini-btn" aria-label="Borrar gasto" (click)="borrar(g)">✕</button>
+      </div>
+    } @empty { <p class="vacio">Todavía no hay gastos hoy.</p> }
+  </aside>
+</div>

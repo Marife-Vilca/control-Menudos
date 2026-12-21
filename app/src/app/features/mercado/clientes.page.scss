@@ -1,0 +1,11 @@
+.colores { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; }
+.color { width: 30px; height: 30px; border-radius: 999px; border: 3px solid #FFFFFF; box-shadow: 0 0 0 1px #E3E9F5; cursor: pointer;
+  &.on { box-shadow: 0 0 0 2px #1B1F33; } }
+.chip-boton { border: 0; cursor: pointer; font-family: inherit; }
+.cartas { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.carta-cli { gap: 12px;
+  &__cab { display: flex; align-items: center; gap: 12px; }
+  &__txt { display: flex; flex-direction: column; min-width: 0; }
+  &__nombre { font-size: 17px; font-weight: 800; } }
+.rojo { color: #A12F63; }
+.metodos .btn { flex: 1; min-height: 44px; }

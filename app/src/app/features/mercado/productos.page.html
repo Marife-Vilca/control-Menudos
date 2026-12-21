@@ -1,0 +1,67 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Productos</h1><span class="sub">Piezas por menudo y precios</span></div>
+  <button type="button" class="btn btn--sombra" (click)="nuevo.set(!nuevo())">+ Nuevo producto</button>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+@if (nuevo()) {
+  <form class="tarjeta form-caja" (ngSubmit)="crear()">
+    <label class="campo">Nombre del producto<input name="np" [(ngModel)]="nombreNuevo" placeholder="Ej. Cachete" /></label>
+    <button type="submit" class="btn btn--chico">Guardar</button>
+  </form>
+}
+
+<div class="prods">
+  @for (p of productos(); track p.id) {
+    <article class="tarjeta prod">
+      <div class="prod__cab">
+        <span class="prod__nombre">{{ p.nombre }}</span>
+        <div class="contador contador--chico">
+          <button type="button" aria-label="Menos piezas" (click)="piezas(p, -1)">−</button>
+          <span class="prod__piezas"><strong>{{ p.piezas_por_menudo }}</strong><small>x menudo</small></span>
+          <button type="button" class="mas" aria-label="Más piezas" (click)="piezas(p, 1)">+</button>
+        </div>
+      </div>
+      <div class="segmentado segmentado--gris segmentado--tres" role="radiogroup" aria-label="Se cobra por">
+        <button type="button" role="radio" [class.on]="p.cobra_por === 'kilo'" [attr.aria-checked]="p.cobra_por === 'kilo'" (click)="cambiar(p, { cobra_por: 'kilo' })">Por kilo</button>
+        <button type="button" role="radio" [class.on]="p.cobra_por === 'unidad'" [attr.aria-checked]="p.cobra_por === 'unidad'" (click)="cambiar(p, { cobra_por: 'unidad' })">Por unidad</button>
+        <button type="button" role="radio" [class.on]="p.cobra_por === 'monto'" [attr.aria-checked]="p.cobra_por === 'monto'" (click)="cambiar(p, { cobra_por: 'monto' })">Monto</button>
+      </div>
+      <div class="prod__fila">
+        <span class="etiqueta">Se parte en</span>
+        <div class="partes" role="radiogroup" aria-label="Se parte en">
+          @for (q of partes; track q.n) {
+            <button type="button" role="radio" [class.on]="p.se_parte_en === q.n" [attr.aria-checked]="p.se_parte_en === q.n" (click)="cambiar(p, { se_parte_en: q.n })">{{ q.txt }}</button>
+          }
+        </div>
+      </div>
+      <div class="prod__fila">
+        <span class="etiqueta">Precio base</span>
+        <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="sin precio" [attr.aria-label]="'Precio base de ' + p.nombre"
+          [value]="p.precio_base ? p.precio_base.toFixed(2) : ''" (change)="precio(p, $any($event.target).value)" />
+        <span class="sub sub--chico">{{ unidad(p) }}</span>
+      </div>
+      <button type="button" class="kg" [class.on]="p.muestra_kilos" [attr.aria-pressed]="p.muestra_kilos" (click)="cambiar(p, { muestra_kilos: !p.muestra_kilos })">
+        {{ p.muestra_kilos ? '✓ Pide kilos en la venta' : 'No pide kilos en la venta' }}</button>
+    </article>
+  } @empty { <p class="tarjeta vacio">Todavía no hay productos.</p> }
+</div>
+
+<section class="tarjeta">
+  <h2>Precios especiales por casera</h2>
+  @for (e of especiales(); track e.cliente_id + '-' + e.producto_id) {
+    <div class="fila">
+      <app-avatar [nombre]="nombreCliente(e.cliente_id)" [color]="colorCliente(e.cliente_id)" [tam]="30" />
+      <span class="fila__txt">{{ nombreCliente(e.cliente_id) }} · {{ nombreProducto(e.producto_id) }}</span>
+      <strong>{{ soles(e.precio) }}</strong>
+      <button type="button" class="mini-btn" aria-label="Quitar precio especial" (click)="quitarEspecial(e)">✕</button>
+    </div>
+  } @empty { <p class="vacio">Sin precios especiales todavía.</p> }
+  <form class="form-caja" (ngSubmit)="guardarEspecial()">
+    <label class="campo">Casera<select name="ec" [(ngModel)]="esp.cliente" aria-label="Casera">@for (c of clientes(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }</select></label>
+    <label class="campo">Producto<select name="ep" [(ngModel)]="esp.producto" aria-label="Producto">@for (p of productos(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }</select></label>
+    <label class="campo">Precio S/<input name="epr" inputmode="decimal" [(ngModel)]="esp.precio" placeholder="0.00" aria-label="Precio especial" /></label>
+    <button type="submit" class="btn btn--chico">Guardar</button>
+  </form>
+</section>

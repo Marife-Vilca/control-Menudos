@@ -1,0 +1,65 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Clientes</h1></div>
+  <div class="segmentado" role="tablist" aria-label="Filtro">
+    <button type="button" role="tab" [class.on]="verActivos()" (click)="verActivos.set(true)">Activos ({{ activos().length }})</button>
+    <button type="button" role="tab" [class.on]="!verActivos()" (click)="verActivos.set(false)">Inactivos ({{ clientes().length - activos().length }})</button>
+  </div>
+  <button type="button" class="btn btn--sombra" [attr.aria-expanded]="nuevo()" (click)="nuevo.set(!nuevo())">+ Nuevo cliente</button>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+@if (nuevo()) {
+  <form class="tarjeta" (ngSubmit)="guardar()">
+    <h2>Nuevo cliente</h2>
+    <div class="form-caja">
+      <label class="campo">Nombre<input name="n" [(ngModel)]="f.nombre" placeholder="Ej. Juana Huamán" /></label>
+      <label class="campo">Teléfono<input name="t" type="tel" [(ngModel)]="f.telefono" placeholder="987 654 321" /></label>
+      <label class="campo">¿Cómo paga?
+        <select name="p" [(ngModel)]="f.paga"><option value="dia">Al día (ticket por venta)</option><option value="semana">Por semana (cuenta semanal)</option></select></label>
+      <label class="campo">Pasaje de siempre<input name="pa" inputmode="decimal" [(ngModel)]="f.pasaje" placeholder="S/ 5.00" /></label>
+      <label class="campo">Referido por
+        <select name="r" [(ngModel)]="f.referido"><option [ngValue]="null">Nadie</option>@for (c of activos(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }</select></label>
+      <label class="campo">Mercado de entrega
+        <select name="m" [(ngModel)]="f.mercado"><option>Mercado Central</option><option>Mercado Modelo</option><option>La Parada</option></select></label>
+    </div>
+    <div class="campo">Color (solo clientes por mayor o frecuentes)
+      <div class="colores" role="radiogroup" aria-label="Color">
+        @for (c of colores; track c.c) {
+          <button type="button" role="radio" class="color" [class.on]="f.color === c.c" [style.background]="c.c" [attr.aria-checked]="f.color === c.c" [attr.aria-label]="c.n" [title]="c.n" (click)="f.color = c.c"></button>
+        }
+        <button type="button" class="chip chip-boton" [class.chip--arena]="f.color === null" (click)="f.color = null">Sin color</button>
+      </div>
+    </div>
+    <div class="campo">Nombres con los que yapea
+      <div class="chips">
+        @for (y of yapes(); track y) { <button type="button" class="chip chip-boton" (click)="quitarYape(y)">{{ y }} ✕</button> }
+        <input class="ln-in" name="y" [(ngModel)]="f.yape" placeholder="+ otro nombre de Yape" (keydown.enter)="$event.preventDefault(); agregarYape()" (blur)="agregarYape()" />
+      </div>
+    </div>
+    <button type="submit" class="btn" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar cliente' }}</button>
+  </form>
+}
+
+<div class="cartas">
+  @for (c of lista(); track c.id) {
+    <article class="tarjeta carta-cli">
+      <div class="carta-cli__cab">
+        <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="44" />
+        <div class="carta-cli__txt"><span class="carta-cli__nombre">{{ c.nombre }}</span><span class="sub sub--chico">{{ c.mercado ?? 'Sin mercado' }}{{ c.telefono ? ' · ' + c.telefono : '' }}</span></div>
+      </div>
+      <div class="chips">
+        <span class="chip">{{ c.paga === 'semana' ? 'Cuenta semanal' : 'Paga al día' }}</span>
+        <span class="chip chip--arena">pasaje {{ soles(c.pasaje) }}</span>
+        @if (c.referido_por) { <span class="chip chip--arena">referida de {{ nombreDe(c.referido_por) }}</span> }
+        @for (y of c.cliente_yapes; track y.id) { <span class="chip chip--arena">Yape: {{ y.nombre_yape }}</span> }
+      </div>
+      <div class="linea"><span class="muted">{{ debe(c.id) > 0 ? 'Debe' : 'Al día' }}</span><strong [class.rojo]="debe(c.id) > 0">{{ soles(debe(c.id)) }}</strong></div>
+      <div class="linea"><span class="muted">Aporte del mes</span><strong>{{ soles(aporte(c.id)) }}</strong></div>
+      <div class="metodos">
+        <a class="btn btn--chico btn--borde" routerLink="/mercado/cuentas" [queryParams]="{ cliente: c.id }">Ver cuenta</a>
+        <button type="button" (click)="alternar(c)">{{ c.activo ? 'Desactivar' : 'Activar' }}</button>
+      </div>
+    </article>
+  } @empty { <p class="tarjeta vacio">{{ verActivos() ? 'Todavía no hay clientes.' : 'No hay clientes inactivos.' }}</p> }
+</div>
