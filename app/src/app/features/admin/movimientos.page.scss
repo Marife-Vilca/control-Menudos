@@ -1,0 +1,15 @@
+.filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+.filtro { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E3E9F5; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #5B6178;
+  &.on { background: var(--c); border-color: var(--c); color: #FFFFFF; } }
+.mov { display: grid; grid-template-columns: 56px minmax(150px, 220px) 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; font-size: 14px;
+  & + & { margin-top: 4px; }
+  &--marca { background: #F8F1E6; }
+  &--borrado .mov__txt { text-decoration: line-through; text-decoration-color: rgba(107, 84, 48, .5); }
+  &__hora { font-weight: 800; color: #5B6178; font-variant-numeric: tabular-nums; }
+  &__quien { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  &__txt { display: flex; flex-direction: column; min-width: 0; small { font-size: 12px; } }
+  @media (max-width: 700px) { grid-template-columns: 48px 1fr auto; .mov__txt { grid-column: 2 / -1; } } }
+.rol-chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #EEF1F8; color: #5B6178;
+  &--camal { background: #E6EEFC; color: #1E4FB0; } &--mercado { background: #F1ECFE; color: #5B3FC4; }
+  &--especial { background: #E1F3EE; color: #0F6553; } &--admin { background: #FCE7F0; color: #A12F63; } }
+.marca { padding: 3px 8px; border-radius: 999px; background: #D9C29A; color: #4A3818; font-size: 11px; font-weight: 800; }

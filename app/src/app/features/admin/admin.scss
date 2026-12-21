@@ -1,0 +1,32 @@
+.h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.auto { margin-right: auto !important; }
+.aviso-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; span:nth-child(2) { margin-right: auto; } a { font-weight: 700; color: #6B5430; } }
+.total-rol--arena { background: #F8F1E6 !important; color: #6B5430 !important; }
+.meses { display: flex; gap: 8px; align-items: stretch; }
+.mes {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  &__arriba, &__abajo { height: 92px; width: 100%; display: flex; justify-content: center; }
+  &__arriba { align-items: flex-end; border-bottom: 1.5px solid #E3E9F5; }
+  &__abajo { align-items: flex-start; height: 60px; }
+  &__barra { width: 100%; max-width: 38px; border-radius: 10px 10px 4px 4px; background: var(--c); &--neg { background: #D9C29A; border-radius: 4px 4px 10px 10px; } }
+  &__monto { font-size: 10px; font-weight: 800; white-space: nowrap; min-height: 13px; &--neg { color: #6B5430; } }
+  &__txt { font-size: 12px; font-weight: 700; color: #5B6178; }
+}
+.otros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.otro { gap: 4px; text-decoration: none; color: #1B1F33; strong { font-size: 22px; } }
+.rol {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 18px; text-decoration: none; font-size: 14px; font-weight: 700;
+  &__txt { margin-right: auto; strong { font-size: 18px; } }
+  &--camal { background: #E6EEFC; color: #1E4FB0; }
+  &--mercado { background: #F1ECFE; color: #5B3FC4; }
+  &--especial { background: #E1F3EE; color: #0F6553; }
+}
+.kpi-grid--admin { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.tabla-scroll { overflow-x: auto; }
+.barra-h { height: 10px; border-radius: 999px; background: #EEF1F8; overflow: hidden; div { height: 100%; background: var(--c); border-radius: 999px; } }
+.aporte { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid #EEF1F8;
+  &__cab { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  &__n { margin-right: auto; font-weight: 700; }
+  &__pie { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; } }
+.tabla--ancha { min-width: 620px; }
+.rojo { color: #A12F63; }

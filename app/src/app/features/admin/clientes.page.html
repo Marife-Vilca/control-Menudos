@@ -1,0 +1,54 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Clientes</h1><span class="sub">Quién compra, cuándo compra más, quién es nuevo y quién ya no viene.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid">
+  @for (k of kpis(); track k.txt; let i = $index) {
+    <div class="kpi" [class.kpi--rol]="i === 0"><span class="kpi__label">{{ k.txt }}</span><span class="kpi__valor">{{ k.val }}</span><span class="kpi__sub">{{ k.sub }}</span></div>
+  }
+</section>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta"><h2 class="auto">En qué mes se vende más</h2><span class="sub sub--chico">Todos los clientes · {{ anio }}</span></div>
+  <div class="barras-mes">
+    @for (m of meses(); track m.txt) {
+      <div class="bm"><span class="bm__lbl">{{ m.lbl }}</span><span class="bm__barra" [class.bm__barra--top]="m.mejor" [style.height.px]="m.alto"></span><span class="bm__txt">{{ m.txt }}</span></div>
+    }
+  </div>
+</section>
+
+<div class="dos">
+  <section class="tarjeta col">
+    <h2>Cuándo compra más cada cliente</h2>
+    @for (x of lista(); track x.c.id) {
+      <div class="cli">
+        <app-avatar [nombre]="x.c.nombre" [color]="x.c.color" [tam]="36" />
+        <span class="cli__txt"><span class="cli__n">{{ x.c.nombre }} @if (x.nuevo) { <span class="chip">Nuevo</span> }</span><small class="muted">{{ soles(x.total) }} en el año</small></span>
+        <span class="spark" aria-hidden="true">@for (b of x.spark; track $index) { <span [style.height.px]="b"></span> }</span>
+        <span class="cli__mejor">{{ x.mejor }}</span>
+      </div>
+    } @empty { <p class="vacio">Todavía no hay ventas por mayor este año.</p> }
+  </section>
+  <div class="lado">
+    <section class="tarjeta">
+      <h2>Clientes nuevos</h2>
+      @for (x of nuevos(); track x.c.id) {
+        <div class="cli"><app-avatar [nombre]="x.c.nombre" [color]="x.c.color" [tam]="32" /><span class="cli__txt"><strong>{{ x.c.nombre }}</strong><small class="muted">{{ x.sub }}</small></span><strong>{{ soles(x.total) }}</strong></div>
+      } @empty { <p class="vacio">Nadie nuevo en los últimos 30 días.</p> }
+      <a routerLink="/mercado/clientes" class="ver">Crear o editar clientes en Mercado →</a>
+    </section>
+    <section class="tarjeta">
+      <h2>Ya no compran (más de 30 días)</h2>
+      @for (x of ausentes(); track x.c.id) {
+        <div class="cli">
+          <app-avatar [nombre]="x.c.nombre" [color]="x.c.color" [tam]="32" />
+          <span class="cli__txt"><strong>{{ x.c.nombre }}</strong><small class="muted">{{ x.sub }}</small></span>
+          <button type="button" class="btn btn--chico" [class.btn--borde]="x.c.activo" [disabled]="guardando() === x.c.id" (click)="cambiarActivo(x.c)">{{ x.c.activo ? 'Desactivar' : 'Activar' }}</button>
+        </div>
+      } @empty { <p class="vacio">Todos siguen comprando.</p> }
+      <span class="sub sub--chico">Un cliente desactivado no sale en la venta ni en las canastas. Se puede volver a activar.</span>
+    </section>
+  </div>
+</div>

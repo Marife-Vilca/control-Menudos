@@ -1,0 +1,25 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Movimientos</h1><span class="sub">Quién hizo cada cosa. Los cambios y borrados se marcan.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<div class="filtros" role="radiogroup" aria-label="Filtrar">
+  @for (f of filtros; track f.id) { <button type="button" role="radio" class="filtro" [class.on]="filtro() === f.id" [attr.aria-checked]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.txt }}</button> }
+</div>
+
+@for (d of dias(); track d.dia) {
+  <section class="tarjeta">
+    <h2>{{ d.dia }}</h2>
+    @for (m of d.items; track m.id) {
+      <div class="mov" [class.mov--marca]="m.marca" [class.mov--borrado]="m.borrado">
+        <span class="mov__hora">{{ m.hora }}</span>
+        <span class="mov__quien"><span class="rol-chip rol-chip--{{ m.rolId }}">{{ m.rol }}</span>@if (m.quien) { <span class="muted">{{ m.quien }}</span> }@if (m.marca) { <span class="marca">{{ m.marcaTxt }}</span> }</span>
+        <span class="mov__txt">{{ m.txt }}@if (m.cambio) { <small class="muted">{{ m.cambio }}</small> }</span>
+        <strong class="mov__monto">{{ m.monto }}</strong>
+      </div>
+    }
+  </section>
+} @empty {
+  <p class="tarjeta vacio">{{ cargando() ? 'Cargando…' : 'No hay movimientos en las últimas dos semanas.' }}</p>
+}

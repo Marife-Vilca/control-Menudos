@@ -1,0 +1,12 @@
+.canastas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.emoji { font-size: 26px; }
+.frase { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.num-in { width: 124px; min-height: 44px; border-radius: 12px; border: 1.5px solid #E3E9F5; padding: 0 10px; font-size: 16px; font-weight: 700; font-family: inherit; text-align: right; }
+.tarjeta--rol { background: var(--c); color: #FFFFFF; .grande { font-size: 32px; font-weight: 800; } }
+.barra-h--blanca { background: rgba(255, 255, 255, .3); div { background: #FFFFFF; } }
+.filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+.filtro { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E3E9F5; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #5B6178;
+  &.on { background: var(--c); border-color: var(--c); color: #FFFFFF; } }
+.cli { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #EEF1F8; font-size: 14px; flex-wrap: wrap;
+  &__txt { display: flex; flex-direction: column; margin-right: auto; min-width: 140px; } }
+.chip--boton { border: 0; cursor: pointer; min-height: 40px; font-family: inherit; }

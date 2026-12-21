@@ -1,0 +1,59 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Finanzas</h1><span class="sub">El detalle de dónde sale la ganancia.</span></div>
+  <div class="segmentado" role="radiogroup" aria-label="Mes">
+    <button type="button" role="radio" [class.on]="mes() === este" [attr.aria-checked]="mes() === este" (click)="mes.set(este)">{{ textoMes(este) }}</button>
+    <button type="button" role="radio" [class.on]="mes() === anterior" [attr.aria-checked]="mes() === anterior" (click)="mes.set(anterior)">{{ textoMes(anterior) }}</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<div class="dos">
+  <section class="tarjeta col">
+    <h2>Ganancia de {{ textoMes(mes()).toLowerCase() }}</h2>
+    @for (d of c()?.lineas ?? []; track d.txt) { <div class="linea"><span class="muted">{{ d.txt }}</span><strong>{{ soles(d.monto) }}</strong></div> }
+    <div class="total-rol"><span>= Ganancia</span><span>{{ soles(c()?.ganancia ?? 0) }}</span></div>
+    @if ((c()?.sinPeso ?? 0) > 0) { <span class="aviso-arena">{{ c()!.sinPeso }} menudos sin peso: su costo se suma cuando Camal ponga el peso.</span> }
+  </section>
+  <section class="tarjeta lado">
+    <h2>Cuánto aporta cada cliente</h2>
+    @for (a of aporte(); track a.cl!.id) {
+      <div class="aporte">
+        <div class="aporte__cab"><app-avatar [nombre]="a.cl!.nombre" [color]="a.cl!.color" [tam]="28" /><span class="aporte__n">{{ a.cl!.nombre }}</span><strong>{{ soles(a.n) }}</strong></div>
+        <div class="aporte__pie"><div class="barra-h"><div [style.width.%]="a.pct"></div></div><small class="muted">{{ a.debe > 0 ? 'debe ' + soles(a.debe) : 'al día' }}</small></div>
+      </div>
+    } @empty { <p class="vacio">Sin ventas por mayor este mes.</p> }
+  </section>
+</div>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta"><h2 class="auto">Proveedores del camal</h2><span class="sub sub--chico">Solo menudos con peso</span></div>
+  <div class="tabla-scroll">
+    <table class="tabla tabla--ancha">
+      <thead><tr><th scope="col">Proveedor</th><th scope="col">Menudos</th><th scope="col">Kilos</th><th scope="col">S/ por kilo</th><th scope="col">Costo</th><th scope="col">Pagado</th><th scope="col">Debe</th></tr></thead>
+      <tbody>
+        @for (x of tablaProv(); track x.p.id) {
+          <tr>
+            <td><span class="con-avatar"><app-avatar [nombre]="x.p.nombre" [color]="x.p.color" [tam]="28" />{{ x.p.nombre }}</span></td>
+            <td>{{ x.men }}</td><td>{{ x.kg.toFixed(1) }}</td><td>{{ x.xkg.toFixed(2) }}</td><td>{{ soles(x.costo) }}</td><td>{{ soles(x.pagado) }}</td>
+            <td><strong [class.rojo]="x.debe > 0">{{ soles(x.debe) }}</strong></td>
+          </tr>
+        } @empty { <tr><td colspan="7" class="vacio">Sin días de camal este mes.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="tarjeta">
+  <h2>Trabajadores y movilidad</h2>
+  <div class="tabla-scroll">
+    <table class="tabla tabla--ancha">
+      <thead><tr><th scope="col">Quién</th><th scope="col">Menudos</th><th scope="col">Camal</th><th scope="col">Chacra</th><th scope="col">Total</th></tr></thead>
+      <tbody>
+        @for (x of tablaTrab(); track x.n) {
+          <tr><td>{{ x.n }}</td><td>{{ x.men }}</td><td>{{ x.camal }}</td><td>{{ x.chacra }}</td><td><strong>{{ soles(x.total) }}</strong></td></tr>
+        } @empty { <tr><td colspan="5" class="vacio">Sin jornadas este mes.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+</section>
