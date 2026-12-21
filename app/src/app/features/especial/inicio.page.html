@@ -1,0 +1,45 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Hola, {{ auth.perfil()?.nombre ?? 'Especial' }}</h1><span class="sub">{{ rango() }}</span></div>
+  <div class="segmentado" role="radiogroup" aria-label="Periodo">
+    <button type="button" role="radio" [class.on]="periodo() === 'semana'" [attr.aria-checked]="periodo() === 'semana'" (click)="periodo.set('semana')">Semana</button>
+    <button type="button" role="radio" [class.on]="periodo() === 'mes'" [attr.aria-checked]="periodo() === 'mes'" (click)="periodo.set('mes')">Mes</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid">
+  <a routerLink="/especial/ordenes" class="kpi kpi--rol"><span class="kpi__label">Por pagar</span><span class="kpi__valor">{{ soles(porPagar()) }}</span><span class="kpi__sub">{{ pendientes().length }} órdenes del camal</span></a>
+  <a routerLink="/especial/yapes" class="kpi kpi--arena"><span class="kpi__label">Yapes por confirmar</span><span class="kpi__valor">{{ soles(yapesPend().reduce(sumaYape, 0) + camalPorCobrar()) }}</span><span class="kpi__sub">{{ yapesPend().length }} Yapes</span></a>
+  <a routerLink="/especial/deudas" class="kpi"><span class="kpi__label">Clientes deben</span><span class="kpi__valor">{{ soles(saldos().reduce(sumaSaldo, 0)) }}</span><span class="kpi__sub">{{ deben() }} clientes</span></a>
+  <div class="kpi"><span class="kpi__label">Ganancia</span><span class="kpi__valor">{{ soles(dinero().ganancia) }}</span><span class="kpi__sub">{{ dinero().sub }}</span></div>
+</section>
+
+<div class="dos">
+  <section class="col">
+    <h2 class="h2">Para hacer</h2>
+    @for (x of tareas(); track x.txt) {
+      <a [routerLink]="x.ruta" class="tarea">
+        <span class="tarea__n">{{ x.n }}</span>
+        <span class="tarea__txt"><strong>{{ x.txt }}</strong><small>{{ x.sub }}</small></span>
+        @if (x.monto !== null) { <strong>{{ soles(x.monto) }}</strong> }
+        <span aria-hidden="true">→</span>
+      </a>
+    } @empty { <p class="tarjeta vacio">✓ Todo al día.</p> }
+  </section>
+  <section class="lado tarjeta">
+    <h2>{{ periodo() === 'semana' ? 'El dinero de la semana' : 'El dinero del mes' }}</h2>
+    @for (d of dinero().lineas; track d.txt) { <div class="linea"><span class="muted">{{ d.txt }}</span><strong>{{ soles(d.monto) }}</strong></div> }
+    <div class="total-rol"><span>= Ganancia</span><span>{{ soles(dinero().ganancia) }}</span></div>
+  </section>
+</div>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta"><h2 class="auto">Pago a proveedores del camal</h2><span class="sub sub--chico">Sale de la ganancia de {{ nombreMesAnt }}</span></div>
+  <div class="barra"><div class="barra__lleno" [style.width.%]="proveedoresMes().pct"></div></div>
+  <div class="kpi-grid">
+    <div class="kpi"><span class="kpi__label">Ganancia de {{ nombreMesAnt }}</span><span class="kpi__valor">{{ soles(proveedoresMes().ganancia) }}</span></div>
+    <div class="kpi"><span class="kpi__label">Ya pagado</span><span class="kpi__valor">{{ soles(proveedoresMes().pagado) }}</span></div>
+    <div class="kpi kpi--arena"><span class="kpi__label">Queda</span><span class="kpi__valor">{{ soles(proveedoresMes().queda) }}</span></div>
+  </div>
+</section>

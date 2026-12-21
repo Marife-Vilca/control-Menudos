@@ -1,0 +1,10 @@
+.h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.yapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.yape { gap: 12px;
+  &--ok { opacity: 0.75; }
+  &__cab { display: flex; align-items: center; gap: 12px; }
+  &__hora { padding: 6px 10px; border-radius: 10px; background: var(--cs); color: var(--cd); font-weight: 800; font-size: 13px; }
+  &__de { display: flex; flex-direction: column; margin-right: auto; small { font-size: 11px; color: #5B6178; } strong { font-size: 15px; } }
+  &__monto { font-size: 22px; font-weight: 800; }
+  &__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; .sub { flex-basis: 100%; } }
+}

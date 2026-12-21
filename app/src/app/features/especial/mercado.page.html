@@ -1,0 +1,48 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Revisar mercado</h1><span class="sub">Que el mercado sí pagó a sus proveedores y que la caja cuadra.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<h2 class="h2">Pagos a proveedores del mercado</h2>
+<section class="tarjeta">
+  @for (p of pagos(); track p.clave) {
+    <div class="fila fila--wrap">
+      <app-avatar [nombre]="nombreProv(p.prov)" [tam]="36" />
+      <span class="fila__txt"><strong>{{ nombreProv(p.prov) }}</strong><br /><small class="muted">{{ p.sub }}</small></span>
+      <strong>{{ soles(p.monto) }}</strong>
+      @if (!p.revision) {
+        <div class="acciones">
+          <button type="button" class="btn btn--chico btn--borde" (click)="revisar(p, 'no_cuadra')">No cuadra</button>
+          <button type="button" class="btn btn--chico" (click)="revisar(p, 'si_pago')">✓ Sí pagó</button>
+        </div>
+      } @else {
+        <span class="chip" [class.chip--arena]="p.revision === 'no_cuadra'">{{ p.revision === 'si_pago' ? '✓ Sí pagó' : 'No cuadra' }}</span>
+      }
+    </div>
+  } @empty { <p class="vacio">No hay pagos a proveedores en las últimas dos semanas.</p> }
+</section>
+
+<h2 class="h2">Cierre de caja</h2>
+<div class="cajas">
+  @for (c of cajas(); track c.id) {
+    <article class="tarjeta caja">
+      <div class="caja__cab"><strong>{{ diaLargo(c.fecha) }}</strong><span class="chip" [class.chip--arena]="!(c.nota ?? '').startsWith('✓')">{{ c.nota ?? 'Sin cerrar' }}</span></div>
+      @if (abiertos().has(c.id)) {
+        <div class="linea"><span class="muted">Sencillo inicial</span><strong>{{ soles(c.sencillo_inicial) }}</strong></div>
+        <div class="linea"><span class="muted">Vendió y cobró</span><strong>{{ soles(vendio(c.fecha)) }}</strong></div>
+        <div class="linea"><span class="muted">Contó</span><strong>{{ c.contado !== null ? soles(c.contado) : '—' }}</strong></div>
+        <div class="linea"><span class="muted">Sencillo para el próximo día</span><strong>{{ soles(c.sencillo_manana ?? 0) }}</strong></div>
+      } @else {
+        <div class="linea"><span class="muted">Vendió</span><strong>{{ soles(vendio(c.fecha)) }}</strong></div>
+        <div class="linea"><span class="muted">Contó</span><strong>{{ c.contado !== null ? soles(c.contado) : '—' }}</strong></div>
+      }
+      <div class="total-rol"><span>= Se llevó a casa</span><span>{{ soles(c.se_llevo_a_casa ?? 0) }}</span></div>
+      <div class="metodos">
+        <button type="button" (click)="alternar(c.id)">{{ abiertos().has(c.id) ? 'Ver menos' : 'Ver detalle' }}</button>
+        @if (!c.recibido_por_especial) { <button type="button" class="on" (click)="recibir(c)">✓ Recibí la plata</button> }
+        @else { <span class="chip chip--grande">✓ Recibido</span> }
+      </div>
+    </article>
+  } @empty { <p class="tarjeta vacio">Todavía no hay cierres de caja.</p> }
+</div>
