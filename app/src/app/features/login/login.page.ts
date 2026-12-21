@@ -24,21 +24,34 @@ export class LoginPage {
   readonly rolId = signal<Rol>('mercado');
   readonly rol = computed<RolInfo>(() => this.roles.find((r) => r.id === this.rolId())!);
   readonly verClave = signal(false);
+  readonly cargando = signal(false);
+  readonly error = signal<string | null>(null);
 
   usuario = '';
   clave = '';
 
   elegir(rol: Rol): void {
     this.rolId.set(rol);
+    this.error.set(null);
   }
 
   async entrar(): Promise<void> {
-    // Sin autenticación real todavía: solo entra al Inicio del rol elegido.
-    this.auth.entrarComo(this.rolId());
-    await this.router.navigate(['/', this.rolId()]);
+    if (this.cargando()) return;
+    this.cargando.set(true);
+    this.error.set(null);
+    try {
+      const perfil = await this.auth.entrar(this.usuario, this.clave);
+      // El admin entra a la sección que eligió; las demás van siempre a su propio rol.
+      const destino = perfil.rol === 'admin' ? this.rolId() : perfil.rol;
+      await this.router.navigate(['/', destino]);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo otra vez.');
+    } finally {
+      this.cargando.set(false);
+    }
   }
 
   olvide(): void {
-    alert('Pide a la administradora que restablezca tu contraseña.');
+    this.error.set('Pide a la administradora que te ponga una contraseña nueva.');
   }
 }
