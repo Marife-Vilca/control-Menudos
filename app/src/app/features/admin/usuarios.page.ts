@@ -1,6 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { AuthService, Perfil } from '../../core/auth.service';
 import { ROLES, Rol, RolInfo } from '../../core/roles';
 import { PATRON_USUARIO, normalizarUsuario } from '../../core/usuario';
@@ -8,7 +7,7 @@ import { UsuariosService } from '../../core/usuarios.service';
 
 @Component({
   selector: 'app-usuarios',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule],
   templateUrl: './usuarios.page.html',
   styleUrl: './usuarios.page.scss',
 })

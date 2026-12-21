@@ -1,0 +1,101 @@
+<header class="cabecera">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Stock y reparto</h1>
+    <label class="sub fecha-txt">{{ fechaTxt() }}
+      <input type="date" [value]="fecha()" (change)="cambiarFecha($any($event.target).value)" aria-label="Cambiar fecha" />
+    </label>
+  </div>
+  <button type="button" class="btn btn--sombra" [disabled]="guardando() || !(cambios() | keyvalue).length" (click)="guardarReparto()">
+    {{ guardando() ? 'Guardando…' : 'Guardar reparto' }}
+  </button>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
+
+<section class="tarjeta tarjeta--rol llegada">
+  <div class="llegada__txt"><span class="llegada__n">Llegaron {{ llegaron() }} menudos</span><span>De lo registrado en “Registrar día”</span></div>
+  <div class="llegada__tipo">
+    <span>Toro</span>
+    <div class="contador contador--chico contador--blanco">
+      <button type="button" aria-label="Un toro menos" (click)="cambiarToro(-1)">−</button>
+      <span class="contador__n">{{ toro() }}</span>
+      <button type="button" class="mas" aria-label="Un toro más" (click)="cambiarToro(1)">+</button>
+    </div>
+  </div>
+  <div class="llegada__tipo"><span>Vaca</span><span class="contador__n">{{ vaca() }}</span></div>
+</section>
+
+<section class="bloque">
+  <h2 class="h2">Stock de hoy</h2>
+  <div class="productos">
+    @for (s of stock(); track s.p.id) {
+      <div class="producto" [class.producto--falta]="s.quedan < 0">
+        <span class="producto__nombre">{{ s.p.nombre }}</span>
+        <span class="producto__n">{{ fraccion(s.quedan < 0 ? -s.quedan : s.quedan, s.p.se_parte_en) }}</span>
+        <span class="producto__estado">{{ s.quedan < 0 ? 'faltan' : 'quedan' }}</span>
+        <div class="producto__aj">
+          <button type="button" class="mini-btn" [attr.aria-label]="'Quitar uno de ' + s.p.nombre" (click)="ajustar(s.p, -1)">−1</button>
+          <button type="button" class="mini-btn" [attr.aria-label]="'Agregar uno de ' + s.p.nombre" (click)="ajustar(s.p, 1)">+1</button>
+        </div>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="bloque">
+  <div class="fila-tarjeta">
+    <h2 class="h2 auto">Pedidos de WhatsApp</h2>
+    <button type="button" class="btn btn--chico btn--borde" (click)="abrirNuevo()">+ Pedido</button>
+  </div>
+
+  @if (nuevo()) {
+    <form class="tarjeta form-pedido" (ngSubmit)="guardarPedido()">
+      <div class="form-caja">
+        <label class="campo">Cliente
+          <select name="cli" [(ngModel)]="nuevoCliente">
+            @for (c of clientes(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+          </select>
+        </label>
+        <label class="campo">o cliente nuevo<input name="cnuevo" [(ngModel)]="nuevoNombre" placeholder="Nombre" /></label>
+      </div>
+      @for (l of nuevasLineas; track $index) {
+        <div class="form-caja">
+          <label class="campo">Producto
+            <select [name]="'p' + $index" [(ngModel)]="l.producto_id">
+              @for (p of productos(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+            </select>
+          </label>
+          <label class="campo">Pidió<input [name]="'q' + $index" [(ngModel)]="l.pide" placeholder="2 · o 1.5 kg" /></label>
+        </div>
+      }
+      <div class="acciones">
+        <button type="button" class="btn btn--chico btn--borde" (click)="agregarLinea()">+ Producto</button>
+        <button type="button" class="btn btn--chico btn--borde" (click)="nuevo.set(false)">Cancelar</button>
+        <button type="submit" class="btn btn--chico">Guardar pedido</button>
+      </div>
+    </form>
+  }
+
+  <div class="pedidos">
+    @for (pe of pedidos(); track pe.id) {
+      <article class="tarjeta pedido">
+        <span class="con-avatar"><app-avatar [nombre]="pe.clientes?.nombre ?? ''" [color]="pe.clientes?.color ?? null" [tam]="32" /><strong>{{ pe.clientes?.nombre }}</strong></span>
+        <div class="pedido__cab"><span>PRODUCTO</span><span>PIDIÓ</span><span>LE DOY</span></div>
+        @for (l of pe.pedido_lineas; track l.id) {
+          <div class="pedido__fila">
+            <span>{{ nombreProducto(l.producto_id) }}</span>
+            <span class="muted">{{ pidio(l) }}</span>
+            <div class="contador contador--chico">
+              <button type="button" aria-label="Dar menos" (click)="pasoLinea(l.id!, l.le_doy, partes(l.producto_id), -1)">−</button>
+              <span class="contador__n">{{ fraccion(leDoy(l.id!, l.le_doy), partes(l.producto_id)) }}</span>
+              <button type="button" class="mas" aria-label="Dar más" (click)="pasoLinea(l.id!, l.le_doy, partes(l.producto_id), 1)">+</button>
+            </div>
+          </div>
+        }
+      </article>
+    } @empty {
+      <p class="tarjeta vacio">No hay pedidos para este día.</p>
+    }
+  </div>
+</section>

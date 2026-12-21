@@ -1,0 +1,77 @@
+<header class="cabecera">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Hola, {{ auth.perfil()?.nombre ?? 'Camal' }}</h1>
+    <span class="sub">{{ rango() }}</span>
+  </div>
+  <div class="segmentado" role="tablist" aria-label="Periodo">
+    <button type="button" role="tab" [class.on]="periodo() === 'semana'" (click)="periodo.set('semana')">Semana</button>
+    <button type="button" role="tab" [class.on]="periodo() === 'mes'" (click)="periodo.set('mes')">Mes</button>
+  </div>
+  <a routerLink="/camal/registrar" class="btn btn--sombra">+ Registrar día</a>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid" aria-label="Resumen">
+  <div class="kpi kpi--rol"><span class="kpi__label">Menudos</span><span class="kpi__valor">{{ kpis().n }}</span><span class="kpi__sub">{{ kpis().sub }}</span></div>
+  <div class="kpi"><span class="kpi__label">A pagar a proveedores</span><span class="kpi__valor">{{ soles(kpis().pagar) }}</span><span class="kpi__sub">incluye deuda anterior</span></div>
+  <div class="kpi"><span class="kpi__label">Lavado y gastos</span><span class="kpi__valor">{{ soles(kpis().lavado) }}</span><span class="kpi__sub">lavado, moto, flete y descarne</span></div>
+  <a routerLink="/camal/pesos" class="kpi kpi--arena"><span class="kpi__label">Sin peso</span><span class="kpi__valor">{{ sinPesoTotal() }} menudos</span><span class="kpi__sub">Completar pesos →</span></a>
+</section>
+
+<div class="grilla">
+  <section class="tarjeta">
+    <h2>Menudos por proveedor</h2>
+    @for (b of porProveedor(); track b.p.id) {
+      <div class="barra-prov">
+        <app-avatar [nombre]="b.p.nombre" [color]="b.p.color" [tam]="28" />
+        <span class="barra-prov__nombre">{{ b.p.nombre }}</span>
+        <div class="barra-prov__fondo"><div class="barra-prov__barra" [style.width.%]="b.ancho" [style.background]="b.p.color ?? 'var(--c)'"></div></div>
+        <span class="barra-prov__n">{{ b.n }}</span>
+      </div>
+    } @empty {
+      <p class="vacio">Sin menudos en este periodo.</p>
+    }
+  </section>
+
+  <section class="tarjeta">
+    <h2>{{ periodo() === 'semana' ? 'Pago a proveedores por día' : 'Pago a proveedores por semana' }}</h2>
+    @if (barras().length) {
+      <div class="columnas">
+        @for (d of barras(); track d.etiqueta) {
+          <div class="columna"><span class="columna__monto">{{ d.monto }}</span><div class="columna__barra" [style.height.px]="d.alto"></div></div>
+        }
+      </div>
+      <div class="columnas-etq">
+        @for (d of barras(); track d.etiqueta) { <span>{{ d.etiqueta }}</span> }
+      </div>
+    } @else {
+      <p class="vacio">Sin días registrados en este periodo.</p>
+    }
+  </section>
+</div>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta">
+    <h2 class="auto">Pago de la semana por proveedor</h2>
+    <a routerLink="/camal/pagos" class="ver">Ver pagos →</a>
+  </div>
+  <div class="tabla-scroll">
+    <table class="tabla tabla--min">
+      <thead><tr><th scope="col">Proveedor</th><th scope="col">Semana</th><th scope="col">Anterior</th><th scope="col">Total</th><th scope="col" class="centro">Estado</th></tr></thead>
+      <tbody>
+        @for (f of tablaSemana(); track f.p.id) {
+          <tr>
+            <td><span class="con-avatar"><app-avatar [nombre]="f.p.nombre" [color]="f.p.color" [tam]="28" />{{ f.p.nombre }}</span></td>
+            <td>{{ soles(f.monto) }}</td>
+            <td>{{ f.anterior ? '+ ' + soles(f.anterior) : soles(0) }}</td>
+            <td class="fuerte">{{ soles(f.total) }}</td>
+            <td class="centro"><span class="chip" [class.chip--arena]="!f.pagado">{{ f.estado }}</span></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vacio">Todavía no hay días esta semana.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
