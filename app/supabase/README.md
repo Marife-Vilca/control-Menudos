@@ -7,6 +7,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 3. `0003_ventas_yapes.sql`: ventas, líneas, descuentos, Yapes y pagos de clientes.
 4. `0004_mercado_caja_gastos.sql`: proveedores y compras del mercado, gastos y caja diaria.
 5. `0005_admin_canastas_auditoria.sql`: canastas y registro de movimientos (auditoría).
+6. `0006_permisos.sql`: permisos de las tablas para usuarias con sesión (nadie sin sesión ve nada).
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.
