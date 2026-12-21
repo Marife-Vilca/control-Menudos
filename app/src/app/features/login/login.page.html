@@ -1,0 +1,77 @@
+<div class="login" [style.--rol]="rol().color">
+  <aside class="marca">
+    <div class="marca__top">
+      <div class="logo" aria-hidden="true">VC</div>
+      <div>
+        <h1>Virgen de Chapi</h1>
+        <p class="sub">Control de menudos · camal y mercado</p>
+      </div>
+    </div>
+    <ul class="features">
+      @for (f of features; track f) {
+        <li>
+          <span class="tick" aria-hidden="true">
+            <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+          </span>
+          {{ f }}
+        </li>
+      }
+    </ul>
+  </aside>
+
+  <main class="panel">
+    <form class="form" (ngSubmit)="entrar()" autocomplete="on">
+      <h2>Bienvenida de vuelta</h2>
+      <p class="hint">Elige tu rol e ingresa tus datos.</p>
+
+      <div class="roles" role="radiogroup" aria-label="Rol">
+        @for (r of roles; track r.id) {
+          <button
+            type="button"
+            class="rol"
+            role="radio"
+            [attr.aria-checked]="rolId() === r.id"
+            [class.activo]="rolId() === r.id"
+            [style.--c]="r.color"
+            (click)="elegir(r.id)"
+          >
+            <span class="rol__dot" aria-hidden="true">{{ r.nombre.charAt(0) }}</span>
+            <span class="rol__txt">
+              <strong>{{ r.nombre }}</strong>
+              <small>{{ r.descripcion }}</small>
+            </span>
+            @if (rolId() === r.id) {
+              <span class="rol__check" aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+              </span>
+            }
+          </button>
+        }
+      </div>
+
+      <label class="campo">
+        <span>Usuario</span>
+        <input name="usuario" [(ngModel)]="usuario" autocomplete="username" placeholder="Tu usuario" />
+      </label>
+
+      <label class="campo">
+        <span>Contraseña</span>
+        <div class="clave">
+          <input
+            name="clave"
+            [(ngModel)]="clave"
+            [type]="verClave() ? 'text' : 'password'"
+            autocomplete="current-password"
+            placeholder="••••••••"
+          />
+          <button type="button" class="ver" (click)="verClave.set(!verClave())">
+            {{ verClave() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
+      </label>
+
+      <button type="submit" class="entrar">Entrar como {{ rol().nombre }}</button>
+      <button type="button" class="olvide" (click)="olvide()">Olvidé mi contraseña</button>
+    </form>
+  </main>
+</div>
