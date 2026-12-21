@@ -230,6 +230,7 @@ $rosa-salir: #A12F63;
 .con-avatar { display: inline-flex; align-items: center; gap: 10px; }
 
 .vacio { color: $gris; font-size: 14px; padding: 8px 0; }
+.tarjeta.vacio, p.tarjeta.vacio { padding: 22px; margin: 0; text-align: center; grid-column: 1 / -1; }
 
 // Ticket
 .ticket-tabs {

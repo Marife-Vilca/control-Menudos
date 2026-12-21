@@ -1,0 +1,68 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AvatarComponent } from '../../shared/components/avatar.component';
+import { diaCorto, hoyISO, sumarDias } from '../../shared/fechas';
+import { soles } from '../../shared/numeros';
+import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
+import { EspecialService, Yape } from './especial.service';
+
+@Component({
+  selector: 'app-especial-yapes',
+  imports: [AvatarComponent],
+  templateUrl: './yapes.page.html',
+  styleUrls: ['../mercado/mercado.scss', './yapes.page.scss'],
+  host: { class: 'pantalla', role: 'main' },
+})
+export class YapesPage implements OnInit {
+  private readonly api = inject(EspecialService);
+  private readonly mercado = inject(MercadoService);
+
+  readonly hoy = hoyISO();
+  readonly yapes = signal<Yape[]>([]);
+  readonly clientes = signal<ClienteM[]>([]);
+  readonly saldos = signal<Saldo[]>([]);
+  readonly camal = signal<{ id: number; fecha: string; cliente_id: number | null; total: number; cobrado: boolean }[]>([]);
+  readonly asignado = signal<Record<number, number>>({});
+  readonly error = signal<string | null>(null);
+  readonly soles = soles;
+  readonly diaCorto = diaCorto;
+
+  readonly pend = computed(() => this.yapes().filter((y) => !y.confirmado));
+  readonly kPend = computed(() => this.pend().reduce((a, y) => a + y.monto, 0) + this.camal().filter((c) => !c.cobrado).reduce((a, c) => a + c.total, 0));
+  readonly kOk = computed(() => this.yapes().filter((y) => y.confirmado && y.fecha === this.hoy).reduce((a, y) => a + y.monto, 0));
+
+  cliente(id: number | null): ClienteM | undefined { return this.clientes().find((c) => c.id === id); }
+  clienteDe(y: Yape): number | null { return y.cliente_id ?? this.asignado()[y.id] ?? null; }
+  /** Lo que todavía debe la venta que paga este Yape. */
+  falta(y: Yape): number { return y.venta_id ? this.saldos().find((s) => s.venta_id === y.venta_id)?.debe ?? 0 : 0; }
+  paga(y: Yape): string {
+    if (!y.venta_id) return y.cliente_id ? 'pago a cuenta' : 'venta por menor';
+    const s = this.saldos().find((x) => x.venta_id === y.venta_id);
+    return s ? `venta del ${diaCorto(s.fecha)} · total ${soles(s.total)}` : 'venta pagada';
+  }
+  hora(y: Yape): string { return (y.hora ?? '').slice(0, 5); }
+
+  asignar(y: Yape, v: string): void { this.asignado.set({ ...this.asignado(), [y.id]: Number(v) }); }
+
+  async confirmar(y: Yape, resultado: 'queda_debiendo' | 'redondeado' | null = null): Promise<void> {
+    this.error.set(null);
+    try {
+      await this.api.confirmarYape(y, { cliente_id: this.clienteDe(y), resultado: this.falta(y) > 0.004 ? resultado ?? 'queda_debiendo' : null });
+      await this.cargar();
+    } catch (e) { this.mostrar(e); }
+  }
+
+  async llego(id: number): Promise<void> {
+    try { await this.api.marcarCobrado(id); await this.cargar(); } catch (e) { this.mostrar(e); }
+  }
+
+  async ngOnInit(): Promise<void> { await this.cargar(); }
+
+  private async cargar(): Promise<void> {
+    try {
+      const desde = sumarDias(this.hoy, -7);
+      const [y, c, s, v] = await Promise.all([this.api.yapes(desde), this.mercado.clientes(), this.mercado.saldos(), this.api.ventasCamalPorCobrar(desde)]);
+      this.yapes.set(y); this.clientes.set(c); this.saldos.set(s); this.camal.set(v);
+    } catch (e) { this.mostrar(e); }
+  }
+  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+}

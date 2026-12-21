@@ -1,0 +1,61 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Yapes</h1><span class="sub">Confirma lo que llegó al Yape. Recién ahí cuenta como pagado.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid">
+  <div class="kpi kpi--rol"><span class="kpi__label">Por confirmar</span><span class="kpi__valor">{{ soles(kPend()) }}</span>
+    <span class="kpi__sub">{{ pend().length }} Yape{{ pend().length === 1 ? '' : 's' }} · {{ camal().filter(c => !c.cobrado).length }} ventas del camal</span></div>
+  <div class="kpi"><span class="kpi__label">Confirmado hoy</span><span class="kpi__valor">{{ soles(kOk()) }}</span></div>
+</section>
+
+<h2 class="h2">Llegaron al Yape</h2>
+<div class="yapes">
+  @for (y of yapes(); track y.id) {
+    <article class="tarjeta yape" [class.yape--ok]="y.confirmado">
+      <div class="yape__cab">
+        <span class="yape__hora">{{ hora(y) || diaCorto(y.fecha) }}</span>
+        <span class="yape__de"><small>Yape de</small><strong>{{ y.nombre_yape }}</strong></span>
+        <span class="yape__monto">{{ soles(y.monto) }}</span>
+      </div>
+      <div class="yape__fila">
+        <span class="etiqueta">Es de</span>
+        @if (y.cliente_id) {
+          <span class="con-avatar"><app-avatar [nombre]="cliente(y.cliente_id)?.nombre ?? ''" [color]="cliente(y.cliente_id)?.color ?? null" [tam]="26" />{{ cliente(y.cliente_id)?.nombre }}</span>
+        } @else if (!y.confirmado) {
+          <select class="ln-in" aria-label="¿De quién es?" (change)="asignar(y, $any($event.target).value)">
+            <option value="">¿De quién es?</option>
+            @for (c of clientes(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+          </select>
+        } @else { <span class="muted">venta por menor</span> }
+        <span class="sub sub--chico">{{ paga(y) }}</span>
+      </div>
+      @if (!y.confirmado) {
+        @if (falta(y) > 0.004) {
+          <span class="aviso-arena">Faltan {{ soles(falta(y)) }} para cerrar la venta.</span>
+          <div class="metodos">
+            <button type="button" (click)="confirmar(y, 'queda_debiendo')">Queda debiendo</button>
+            <button type="button" class="on" (click)="confirmar(y, 'redondeado')">Redondear</button>
+          </div>
+        } @else {
+          <button type="button" class="btn btn--ancho" (click)="confirmar(y)">✓ Confirmar</button>
+        }
+      } @else {
+        <span class="chip">✓ Confirmado{{ y.resultado === 'redondeado' ? ' · redondeado' : y.resultado === 'queda_debiendo' ? ' · queda debiendo' : '' }}</span>
+      }
+    </article>
+  } @empty { <p class="tarjeta vacio">No hay Yapes por confirmar.</p> }
+</div>
+
+<div class="fila-tarjeta"><h2 class="h2">Ventas del camal</h2><span class="sub sub--chico">Las manda el Camal. Van directo al Yape.</span></div>
+<section class="tarjeta">
+  @for (c of camal(); track c.id) {
+    <div class="fila">
+      <app-avatar [nombre]="cliente(c.cliente_id)?.nombre ?? ''" [color]="cliente(c.cliente_id)?.color ?? null" [tam]="34" />
+      <span class="fila__txt"><strong>{{ cliente(c.cliente_id)?.nombre ?? 'Cliente' }}</strong><br /><small class="muted">{{ diaCorto(c.fecha) }}</small></span>
+      <strong>{{ soles(c.total) }}</strong>
+      @if (!c.cobrado) { <button type="button" class="btn btn--chico" (click)="llego(c.id)">✓ Llegó</button> } @else { <span class="chip">✓ Cobrado</span> }
+    </div>
+  } @empty { <p class="vacio">No hay ventas del camal por cobrar.</p> }
+</section>

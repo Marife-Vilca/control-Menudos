@@ -53,7 +53,13 @@ export const routes: Routes = [
     { path: 'clientes', loadComponent: () => import('./features/mercado/clientes.page').then((m) => m.ClientesPage) },
     { path: 'productos', loadComponent: () => import('./features/mercado/productos.page').then((m) => m.ProductosPage) },
   ]),
-  seccion('especial'),
+  seccion('especial', [
+    { path: '', pathMatch: 'full', loadComponent: () => import('./features/especial/inicio.page').then((m) => m.EspecialInicioPage) },
+    { path: 'ordenes', loadComponent: () => import('./features/especial/ordenes.page').then((m) => m.OrdenesPage) },
+    { path: 'yapes', loadComponent: () => import('./features/especial/yapes.page').then((m) => m.YapesPage) },
+    { path: 'deudas', loadComponent: () => import('./features/especial/deudas.page').then((m) => m.DeudasPage) },
+    { path: 'mercado', loadComponent: () => import('./features/especial/mercado.page').then((m) => m.RevisarMercadoPage) },
+  ]),
   seccion('admin', [
     { path: 'usuarios', loadComponent: () => import('./features/admin/usuarios.page').then((m) => m.UsuariosPage) },
   ]),

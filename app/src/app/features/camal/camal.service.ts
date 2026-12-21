@@ -79,6 +79,8 @@ export interface OrdenPago {
   total: number;
   estado: EstadoOrden;
   metodo: string | null;
+  pagado_monto?: number | null;
+  created_at?: string;
 }
 
 export interface Producto {
@@ -302,10 +304,18 @@ export class CamalService {
     return (this.ok(r, 'cargar las órdenes') as OrdenPago[]).map(numerizar) as OrdenPago[];
   }
 
-  /** Órdenes aún no pagadas de semanas anteriores (saldo anterior). */
+  /**
+   * Lo que quedó sin pagar de semanas anteriores: por cada destinatario, la última orden anterior.
+   * Pagada completa: no queda nada. Pagada en parte: queda el resto. Sin pagar: queda todo.
+   * (Cada orden ya incluye su propio "anterior", por eso solo cuenta la última.)
+   */
   async ordenesPendientesAntes(fecha: string): Promise<OrdenPago[]> {
-    const r = await this.sb.from('ordenes_pago').select('*').lt('fecha', fecha).neq('estado', 'pagada');
-    return (this.ok(r, 'cargar las órdenes') as OrdenPago[]).map(numerizar) as OrdenPago[];
+    const r = await this.sb.from('ordenes_pago').select('*').lt('fecha', fecha)
+      .order('fecha', { ascending: false }).order('created_at', { ascending: false });
+    const todas = (this.ok(r, 'cargar las órdenes') as OrdenPago[]).map(numerizar) as OrdenPago[];
+    return ultimasPorDestino(todas)
+      .map((o) => ({ ...o, total: o.estado === 'pagada' ? Math.max(0, o.total - (o.pagado_monto ?? o.total)) : o.total }))
+      .filter((o) => o.total > 0.004);
   }
 
   async darOrden(o: {
@@ -419,6 +429,17 @@ export class CamalService {
       'guardar la venta',
     );
   }
+}
+
+/** La orden más reciente de cada destinatario (la lista viene de la más nueva a la más vieja). */
+export function ultimasPorDestino<T extends OrdenPago>(ordenes: T[]): T[] {
+  const vistos = new Set<string>();
+  return ordenes.filter((o) => {
+    const k = `${o.destinatario_tipo}-${o.proveedor_id ?? ''}-${o.trabajador_id ?? ''}`;
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
 }
 
 /** Supabase devuelve numeric como texto: se pasa a número. */
