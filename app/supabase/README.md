@@ -9,6 +9,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 5. `0005_admin_canastas_auditoria.sql`: canastas y registro de movimientos (auditoría).
 6. `0006_permisos.sql`: permisos de las tablas para usuarias con sesión (nadie sin sesión ve nada).
 7. `0007_perfiles_usuario.sql`: nombre de usuario para entrar sin correo.
+8. `0008_ajustes_camal.sql`: jornada y gastos por fecha, cobro de ventas del camal y los 9 productos iniciales.
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.
