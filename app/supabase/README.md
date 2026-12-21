@@ -1,0 +1,21 @@
+# Base de datos (Supabase)
+
+Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en el **SQL Editor** de Supabase:
+
+1. `0001_perfiles_camal.sql`: perfiles y roles, proveedores (con historial de precios), trabajadores, tarifas, días de camal, menudos, jornadas, gastos y órdenes de pago.
+2. `0002_clientes_productos_stock.sql`: clientes y sus nombres de Yape, productos, precios especiales, stock diario y ajustes, pedidos de WhatsApp.
+3. `0003_ventas_yapes.sql`: ventas, líneas, descuentos, Yapes y pagos de clientes.
+4. `0004_mercado_caja_gastos.sql`: proveedores y compras del mercado, gastos y caja diaria.
+5. `0005_admin_canastas_auditoria.sql`: canastas y registro de movimientos (auditoría).
+
+Reglas:
+- Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.
+- Solo Especial puede marcar órdenes como pagadas, confirmar Yapes, redondear deudas, revisar compras del mercado y recibir la caja.
+- En la app solo va la **publishable key** (`sb_publishable_…`). La secret key no va nunca en el código.
+
+Después de crear cada usuaria en Authentication → Users, dale su rol:
+
+```sql
+insert into public.perfiles (user_id, nombre, rol)
+values ('<id de la usuaria>', 'Nombre', 'camal');
+```
