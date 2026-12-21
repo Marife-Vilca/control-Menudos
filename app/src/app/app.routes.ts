@@ -61,6 +61,12 @@ export const routes: Routes = [
     { path: 'mercado', loadComponent: () => import('./features/especial/mercado.page').then((m) => m.RevisarMercadoPage) },
   ]),
   seccion('admin', [
+    { path: '', pathMatch: 'full', loadComponent: () => import('./features/admin/inicio.page').then((m) => m.AdminInicioPage) },
+    { path: 'finanzas', loadComponent: () => import('./features/admin/finanzas.page').then((m) => m.FinanzasPage) },
+    { path: 'gastos', loadComponent: () => import('./features/admin/gastos.page').then((m) => m.AdminGastosPage) },
+    { path: 'clientes', loadComponent: () => import('./features/admin/clientes.page').then((m) => m.AdminClientesPage) },
+    { path: 'canastas', loadComponent: () => import('./features/admin/canastas.page').then((m) => m.CanastasPage) },
+    { path: 'movimientos', loadComponent: () => import('./features/admin/movimientos.page').then((m) => m.MovimientosPage) },
     { path: 'usuarios', loadComponent: () => import('./features/admin/usuarios.page').then((m) => m.UsuariosPage) },
   ]),
   { path: '**', redirectTo: 'login' },

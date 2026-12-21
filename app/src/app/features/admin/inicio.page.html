@@ -1,0 +1,60 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Hola, {{ auth.perfil()?.nombre ?? 'Admin' }}</h1><span class="sub">Todo el negocio · {{ mesTxt }} hasta hoy</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid kpi-grid--admin">
+  <div class="kpi kpi--rol"><span class="kpi__label">Ganancia</span><span class="kpi__valor">{{ soles(mes()?.ganancia ?? 0) }}</span><span class="kpi__sub">mes anterior: {{ soles(mesAnt()?.ganancia ?? 0) }}</span></div>
+  <div class="kpi kpi--arena"><span class="kpi__label">Pérdidas</span><span class="kpi__valor">{{ soles(totalPerdido()) }}</span><span class="kpi__sub">faltantes, piezas malas, deudas</span></div>
+  <div class="kpi"><span class="kpi__label">Vendido</span><span class="kpi__valor">{{ soles(mes()?.vendido ?? 0) }}</span><span class="kpi__sub">mercado {{ soles(mes()?.mercado ?? 0) }} · camal {{ soles(mes()?.camalV ?? 0) }}</span></div>
+  <a routerLink="/admin/gastos" class="kpi"><span class="kpi__label">Gastos de la semana</span><span class="kpi__valor">{{ soles(semanaGastos()) }}</span><span class="kpi__sub">casa, mercado y camal</span></a>
+  <a routerLink="/especial/deudas" class="kpi"><span class="kpi__label">Te deben</span><span class="kpi__valor">{{ soles(teDeben().total) }}</span><span class="kpi__sub">{{ teDeben().n }} clientes</span></a>
+  <div class="kpi"><span class="kpi__label">Debes a proveedores</span><span class="kpi__valor">{{ soles(debes().total) }}</span><span class="kpi__sub">{{ debes().sub || 'al día' }}</span></div>
+</section>
+
+@if (sinPeso() > 0) {
+  <div class="aviso-arena aviso-fila"><span aria-hidden="true">⚖</span><span>{{ sinPeso() }} menudos todavía sin peso. Su costo aún no está en la ganancia.</span><a routerLink="/camal/pesos">Ver pesos →</a></div>
+}
+
+<div class="dos">
+  <section class="tarjeta col">
+    <div class="fila-tarjeta"><h2 class="auto">Ganancia o pérdida por mes</h2><span class="sub sub--chico">{{ anio }}</span></div>
+    <div class="meses">
+      @for (m of meses(); track m.txt) {
+        <div class="mes">
+          <span class="mes__monto">{{ m.neg ? '' : m.monto }}</span>
+          <div class="mes__arriba"><div class="mes__barra" [style.height.px]="m.neg ? 0 : m.alto"></div></div>
+          <div class="mes__abajo"><div class="mes__barra mes__barra--neg" [style.height.px]="m.neg ? m.alto : 0"></div></div>
+          <span class="mes__monto mes__monto--neg">{{ m.neg ? '−' + m.monto : '' }}</span>
+          <span class="mes__txt">{{ m.txt }}</span>
+        </div>
+      }
+    </div>
+  </section>
+  <section class="tarjeta lado">
+    <h2>En qué se perdió en {{ mesTxt }}</h2>
+    @for (p of perdidasData(); track p.txt) {
+      <div class="fila"><span class="fila__txt"><strong>{{ p.txt }}</strong><br /><small class="muted">{{ p.sub }}</small></span><strong>{{ soles(p.monto) }}</strong></div>
+    }
+    <div class="total-rol total-rol--arena"><span>Total perdido</span><span>{{ soles(totalPerdido()) }}</span></div>
+  </section>
+</div>
+
+<div class="dos">
+  <section class="col">
+    <h2 class="h2">Otros números del mes</h2>
+    <div class="otros">
+      <a routerLink="/admin/finanzas" class="tarjeta otro"><span class="muted">Menudos y camal</span><strong>{{ soles((mes()?.menudos ?? 0) + (mes()?.agua ?? 0)) }}</strong><small class="muted">ver finanzas →</small></a>
+      <a routerLink="/admin/gastos" class="tarjeta otro"><span class="muted">Gastos de la casa</span><strong>{{ soles(mes()?.casa ?? 0) }}</strong><small class="muted">ver gastos →</small></a>
+      <a routerLink="/admin/clientes" class="tarjeta otro"><span class="muted">Clientes que deben</span><strong>{{ teDeben().n }}</strong><small class="muted">ver clientes →</small></a>
+      <a routerLink="/admin/canastas" class="tarjeta otro"><span class="muted">Canastas</span><strong>{{ anio }}</strong><small class="muted">ver canastas →</small></a>
+    </div>
+  </section>
+  <section class="tarjeta lado">
+    <h2>Cada rol hoy</h2>
+    <a routerLink="/camal" class="rol rol--camal"><span class="rol__txt"><strong>{{ rolesHoy().camal }}</strong> menudos registrados hoy</span><span>Abrir →</span></a>
+    <a routerLink="/mercado" class="rol rol--mercado"><span class="rol__txt"><strong>{{ rolesHoy().mercado }}</strong> ventas en el mercado hoy</span><span>Abrir →</span></a>
+    <a routerLink="/especial" class="rol rol--especial"><span class="rol__txt"><strong>{{ rolesHoy().especial }}</strong> cosas por hacer en Especial</span><span>Abrir →</span></a>
+  </section>
+</div>
