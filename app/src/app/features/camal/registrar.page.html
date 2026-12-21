@@ -1,0 +1,88 @@
+<h1 class="titulo">Registrar día</h1>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
+
+<div class="dos-columnas">
+  <div class="pasos">
+    <section class="tarjeta tarjeta--fila">
+      <span class="paso">1</span>
+      <label for="fecha" class="paso__titulo">Fecha</label>
+      <div class="segmentado segmentado--gris" role="tablist" aria-label="Tipo de día">
+        <button type="button" role="tab" [class.on]="!especial()" (click)="especial.set(false)">Día de camal</button>
+        <button type="button" role="tab" [class.on]="especial()" (click)="especial.set(true)">Día especial</button>
+      </div>
+      <input id="fecha" type="date" class="fecha" [value]="fecha()" (change)="fecha.set($any($event.target).value || fecha())" />
+    </section>
+
+    <section class="tarjeta">
+      <div class="fila-paso">
+        <span class="paso">2</span>
+        <h2 class="paso__titulo">Proveedor</h2>
+        <a routerLink="/camal/config" class="enlace">+ Nuevo</a>
+      </div>
+      <div class="proveedores">
+        @for (p of proveedores(); track p.id) {
+          <button type="button" class="prov" [class.on]="p.id === provId()" [attr.aria-pressed]="p.id === provId()" (click)="provId.set(p.id)">
+            <span class="prov__nombre"><app-avatar [nombre]="p.nombre" [color]="p.color" [tam]="26" />{{ p.nombre }}</span>
+            <span class="prov__det">{{ detalle(p) }}</span>
+          </button>
+        } @empty {
+          <p class="vacio">No hay proveedores. Agrégalos en <a routerLink="/camal/config">Configuración</a>.</p>
+        }
+      </div>
+    </section>
+
+    <section class="tarjeta tarjeta--fila">
+      <span class="paso">3</span>
+      <h2 class="paso__titulo">Menudos</h2>
+      <div class="contador">
+        <button type="button" aria-label="Quitar un menudo" (click)="cambiarCantidad(-1)">−</button>
+        <span class="contador__n">{{ cantidad() }}</span>
+        <button type="button" class="mas" aria-label="Agregar un menudo" (click)="cambiarCantidad(1)">+</button>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <div class="fila-paso fila-paso--wrap">
+        <span class="paso">4</span>
+        <h2 class="paso__titulo">Pesos (kg)</h2>
+        <button type="button" class="sin-peso" [class.on]="sinPeso()" [attr.aria-pressed]="sinPeso()" (click)="sinPeso.set(!sinPeso())">Aún no tengo los pesos</button>
+      </div>
+      @if (!sinPeso()) {
+        <div class="casillas">
+          @for (w of pesos(); track $index) {
+            <label class="casilla">
+              <span>#{{ $index + 1 }}</span>
+              <input inputmode="decimal" placeholder="0.0" [value]="w" (input)="ponerPeso($index, $any($event.target).value)" [attr.aria-label]="'Peso del menudo ' + ($index + 1)" />
+            </label>
+          }
+        </div>
+      } @else {
+        <div class="aviso-arena">Se guardan {{ cantidad() }} menudos sin peso. Los completas en Pesos.</div>
+      }
+    </section>
+  </div>
+
+  <aside class="resumen" aria-label="Resumen">
+    <div class="resumen__cab">
+      <span class="resumen__sub">{{ prov()?.nombre ?? 'Sin proveedor' }} · {{ fechaTxt() }}{{ especial() ? ' · especial' : '' }}</span>
+      <span class="resumen__sub">Total a pagar</span>
+      <span class="resumen__total">{{ soles(resumen()?.total ?? 0) }}</span>
+    </div>
+    <div class="resumen__cuerpo">
+      <div class="linea"><span class="muted">Peso total</span><strong>{{ sinPeso() ? 'pendiente' : kg().toFixed(1) + ' kg' }}</strong></div>
+      @if (prov(); as p) {
+        <div class="linea"><span class="muted">Menudos · S/ {{ p.precio_kg.toFixed(2) }}/kg</span><strong>{{ sinPeso() ? 'pendiente' : soles(resumen()!.menudos) }}</strong></div>
+        <div class="linea"><span class="muted">Agua · S/ {{ p.agua_por_menudo.toFixed(2) }} c/u</span><strong>{{ soles(resumen()!.agua) }}</strong></div>
+        @if (p.tiene_lavador) {
+          <div class="linea"><span class="muted">Lavador {{ p.nombre }} · S/ {{ p.tarifa_lavador.toFixed(2) }} c/u</span><strong>{{ soles(resumen()!.lavador) }}</strong></div>
+        }
+      }
+      <div class="separador"></div>
+      <button type="button" class="btn btn--sombra btn--ancho guardar" [disabled]="guardando() || !prov()" (click)="guardar()">
+        {{ guardando() ? 'Guardando…' : 'Guardar día' }}
+      </button>
+    </div>
+  </aside>
+</div>

@@ -1,0 +1,91 @@
+<header class="cabecera">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Jornada</h1>
+    <label class="sub fecha-txt">{{ fechaTxt() }}
+      <input type="date" [value]="fecha()" (change)="cambiarFecha($any($event.target).value)" aria-label="Cambiar fecha" />
+    </label>
+  </div>
+  <div class="segmentado" role="tablist" aria-label="Tipo de día">
+    <button type="button" role="tab" [class.on]="!especial()" (click)="cambiarDia(false)">Día de camal</button>
+    <button type="button" role="tab" [class.on]="especial()" (click)="cambiarDia(true)">Día especial</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid" aria-label="Totales del día">
+  <div class="kpi kpi--rol"><span class="kpi__label">Menudos lavados</span><span class="kpi__valor">{{ totalMenudos() }}</span></div>
+  <div class="kpi"><span class="kpi__label">Lavado a pagar</span><span class="kpi__valor">{{ soles(totalLavado()) }}</span></div>
+  <div class="kpi"><span class="kpi__label">Movilidad</span><span class="kpi__valor">{{ soles(movilidad()) }}</span></div>
+  <div class="kpi"><span class="kpi__label">Descarne</span><span class="kpi__valor">{{ soles(descarne()) }}</span></div>
+</section>
+
+<section class="bloque">
+  <div class="fila-tarjeta">
+    <h2 class="h2-grande">Lavadores</h2>
+    <a routerLink="/camal/config" class="btn btn--chico btn--borde">+ Agregar lavador</a>
+  </div>
+  <div class="cartas">
+    @for (f of filas(); track f.trabajador.id) {
+      <article class="carta">
+        <div class="carta__cab">
+          <span class="carta__av">{{ f.trabajador.nombre.charAt(0) }}</span>
+          <div class="carta__txt"><span class="carta__nombre">{{ f.trabajador.nombre }}</span><span class="carta__nota">Trabajador</span></div>
+        </div>
+        <div class="segmentado segmentado--gris segmentado--doble">
+          <button type="button" [class.on]="f.tipo === 'camal'" (click)="cambiar(f, { tipo: 'camal' })">Camal</button>
+          <button type="button" [class.on]="f.tipo === 'chacra'" (click)="cambiar(f, { tipo: 'chacra' })">Chacra</button>
+        </div>
+        <div class="carta__pie">
+          <div class="contador contador--chico">
+            <button type="button" aria-label="Quitar un menudo" (click)="cambiar(f, { menudos: f.menudos - 1 })">−</button>
+            <span class="contador__n">{{ f.menudos }}</span>
+            <button type="button" class="mas" aria-label="Agregar un menudo" (click)="cambiar(f, { menudos: f.menudos + 1 })">+</button>
+          </div>
+          <div class="carta__monto"><strong>{{ soles(f.menudos * tarifa(f)) }}</strong><span>{{ soles(tarifa(f)) }} por menudo</span></div>
+        </div>
+      </article>
+    }
+    @for (p of deProveedor(); track p.nombre) {
+      <article class="carta carta--arena">
+        <div class="carta__cab">
+          <span class="carta__av">{{ p.nombre.charAt(0) }}</span>
+          <div class="carta__txt"><span class="carta__nombre">{{ p.nombre }}</span><span class="carta__nota">Lavador del proveedor · se suma a su cuenta</span></div>
+        </div>
+        <div class="carta__pie">
+          <span class="contador__n">{{ p.menudos }}</span>
+          <div class="carta__monto"><strong>{{ soles(p.menudos * p.tarifa) }}</strong><span>{{ soles(p.tarifa) }} por menudo</span></div>
+        </div>
+      </article>
+    }
+    @if (!filas().length && !deProveedor().length) {
+      <p class="vacio">No hay trabajadores. Agrégalos en <a routerLink="/camal/config">Configuración</a>.</p>
+    }
+  </div>
+</section>
+
+<section class="bloque">
+  <h2 class="h2-grande">Gastos del día</h2>
+  @if (!menudosDia()) {
+    <p class="aviso-arena">Todavía no hay menudos registrados este día. Regístralos en “Registrar día” para calcular mototaxi, flete y descarne.</p>
+  }
+  <div class="cartas cartas--gastos">
+    @for (g of lineasGasto(); track g.tipo) {
+      <article class="carta" [class.carta--arena]="g.semanal">
+        <div class="carta__cab">
+          <span class="carta__icono">{{ g.icono }}</span>
+          <div class="carta__txt"><span class="carta__nombre">{{ g.nombre }}</span><span class="carta__nota">{{ g.formula }}</span></div>
+        </div>
+        <div class="carta__pie carta__pie--wrap">
+          <span class="carta__grande">{{ soles(g.monto) }}</span>
+          @if (g.semanal) {
+            <span class="chip chip--arena chip--medio">Va al ticket semanal</span>
+          } @else {
+            <button type="button" class="btn btn--chico" [class.btn--borde]="!g.pagado" [attr.aria-pressed]="g.pagado"
+              [disabled]="!menudosDia()" (click)="marcarPagado(g.tipo)">{{ g.pagado ? '✓ Pagado' : 'Marcar pagado' }}</button>
+          }
+        </div>
+      </article>
+    }
+  </div>
+</section>

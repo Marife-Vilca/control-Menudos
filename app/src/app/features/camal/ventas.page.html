@@ -1,0 +1,86 @@
+<header class="cabecera">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Ventas</h1>
+    <span class="sub">Se paga por Yape a Especial · ella da el check</span>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
+
+<section class="kpi-grid">
+  <div class="kpi kpi--rol"><span class="kpi__label">Vendido esta semana</span><span class="kpi__valor">{{ soles(kpis().vendido) }}</span></div>
+  <div class="kpi kpi--arena"><span class="kpi__label">Esperando check</span><span class="kpi__valor">{{ soles(kpis().esperando) }}</span><span class="kpi__sub">{{ kpis().nEsperando }} cuenta{{ kpis().nEsperando === 1 ? '' : 's' }}</span></div>
+  <div class="kpi"><span class="kpi__label">Cobrado ✓</span><span class="kpi__valor">{{ soles(kpis().cobrado) }}</span></div>
+</section>
+
+<div class="dos">
+  <div class="izq">
+    <section class="tarjeta">
+      <h2>Cliente</h2>
+      <div class="chips">
+        @for (c of clientes(); track c.id) {
+          <button type="button" class="chip-sel" [class.on]="c.id === clienteId()" [attr.aria-pressed]="c.id === clienteId()" (click)="clienteId.set(c.id)">
+            <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="24" />{{ c.nombre }}
+          </button>
+        }
+        <button type="button" class="chip-sel chip-sel--nuevo" (click)="nuevoCli.set(!nuevoCli())">+ Nuevo</button>
+      </div>
+      @if (nuevoCli()) {
+        <form class="form-caja" (ngSubmit)="crearCliente()">
+          <label class="campo">Nombre del cliente<input name="nc" [(ngModel)]="nombreNuevo" /></label>
+          <button type="submit" class="btn btn--chico">Agregar</button>
+        </form>
+      }
+    </section>
+
+    <section class="tarjeta">
+      <h2>Productos</h2>
+      <div class="chips">
+        @for (p of productos(); track p.id) {
+          <button type="button" class="chip-sel" (click)="agregar(p)">+ {{ p.nombre }}</button>
+        }
+      </div>
+      @for (l of lineas(); track $index) {
+        <div class="linea-venta">
+          <span>{{ l.producto.nombre }}</span>
+          <label class="monto">S/ <input inputmode="decimal" placeholder="0.00" [value]="l.monto" (input)="ponerMonto($index, $any($event.target).value)" [attr.aria-label]="'Monto de ' + l.producto.nombre" /></label>
+          <button type="button" class="mini-btn" [attr.aria-label]="'Quitar ' + l.producto.nombre" (click)="quitar($index)">✕</button>
+        </div>
+      }
+    </section>
+  </div>
+
+  <article class="boleta" aria-label="Cuenta">
+    <div class="boleta__cab">
+      <span class="boleta__marca">COMERCIAL VIRGEN DE CHAPI</span>
+      <span class="boleta__fecha">{{ hoyTxt }}</span>
+    </div>
+    <span class="boleta__cliente">Sr(a). {{ cliente()?.nombre ?? '—' }}</span>
+    <div class="boleta__lineas">
+      @for (l of lineas(); track $index) {
+        <div class="boleta__linea"><span>{{ l.producto.nombre }}</span><span>{{ plano(+(l.monto || 0)) }}</span></div>
+      } @empty {
+        <span class="boleta__vacia">Toca un producto para agregarlo</span>
+      }
+    </div>
+    <div class="boleta__total"><span>Total</span><span>{{ soles(total()) }}</span></div>
+    <button type="button" class="btn btn--sombra btn--ancho" [disabled]="enviando() || !lineas().length" (click)="enviar()">
+      {{ enviando() ? 'Enviando…' : 'Enviar a Especial' }}
+    </button>
+  </article>
+</div>
+
+<section class="tarjeta">
+  <h2>Cuentas enviadas</h2>
+  @for (v of ventas(); track v.id) {
+    <div class="enviada">
+      <span class="con-avatar"><app-avatar [nombre]="v.clientes?.nombre ?? ''" [color]="v.clientes?.color ?? null" [tam]="30" />{{ v.clientes?.nombre }}</span>
+      <span class="muted">{{ diaCorto(v.fecha) }}</span>
+      <strong>{{ soles(v.total) }}</strong>
+      <span class="chip" [class.chip--arena]="!v.cobrado">{{ v.cobrado ? '✓ Cobrado' : 'Esperando check' }}</span>
+    </div>
+  } @empty {
+    <p class="vacio">Todavía no hay cuentas esta semana.</p>
+  }
+</section>

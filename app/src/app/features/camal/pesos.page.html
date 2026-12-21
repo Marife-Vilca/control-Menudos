@@ -1,0 +1,48 @@
+<header class="cabecera cabecera--abajo">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Pesos de menudos</h1>
+    <span class="sub">Días guardados sin peso</span>
+  </div>
+  <div class="chips">
+    <span class="chip chip--arena chip--grande">{{ conteo().sinPeso }} sin peso</span>
+    <span class="chip chip--grande">{{ conteo().conPeso }} con peso</span>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
+
+@for (d of dias(); track d.id) {
+  <section class="tarjeta lote">
+    <div class="lote__cab">
+      <span class="lote__n"><span>{{ sinPeso(d).length }}</span><small>menudos</small></span>
+      <div class="lote__txt">
+        <span class="lote__prov">{{ d.proveedores?.nombre }}</span>
+        <span class="sub">{{ diaLargo(d.fecha) }}{{ d.especial ? ' · día especial' : '' }}</span>
+      </div>
+      <button type="button" class="btn" [class.btn--borde]="abierto() === d.id" [attr.aria-expanded]="abierto() === d.id" (click)="alternar(d)">
+        {{ abierto() === d.id ? 'Cerrar' : 'Agregar pesos' }}
+      </button>
+    </div>
+    @if (abierto() === d.id) {
+      <div class="lote__cuerpo">
+        <div class="casillas">
+          @for (m of sinPeso(d); track m.id) {
+            <label class="casilla">
+              <span>#{{ m.numero }}</span>
+              <input inputmode="decimal" placeholder="0.0" [attr.aria-label]="'Peso del menudo ' + m.numero" (input)="poner(m.id, $any($event.target).value)" />
+            </label>
+          }
+        </div>
+        <div class="lote__pie">
+          <span class="sub">{{ precio(d) }}</span>
+          <button type="button" class="btn" (click)="guardar(d)">Guardar pesos</button>
+        </div>
+      </div>
+    }
+  </section>
+} @empty {
+  @if (!cargando()) {
+    <section class="tarjeta"><p class="vacio">✓ No hay menudos sin peso. Todo al día.</p></section>
+  }
+}
