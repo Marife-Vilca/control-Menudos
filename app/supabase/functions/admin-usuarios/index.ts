@@ -44,12 +44,24 @@ Deno.serve(async (req) => {
   if (errQuien || !quien.user) return error(401, 'Tu sesión venció. Inicia sesión de nuevo.');
 
   // 2. ¿Es admin activa?
-  const { data: yo } = await admin
+  const { data: yo, error: errYo } = await admin
     .from('perfiles')
     .select('rol, activo')
     .eq('user_id', quien.user.id)
     .maybeSingle();
-  if (!yo || yo.rol !== 'admin' || !yo.activo) return error(403, 'Solo la administradora puede hacer esto.');
+  if (errYo) {
+    // Suele ser que falta el permiso de la migración 0012 (service_role sobre perfiles).
+    console.error('admin-usuarios: no pude leer perfiles:', errYo.message);
+    return error(500, 'La función no puede leer los perfiles. Corre la migración 0012_funcion_usuarios.sql en Supabase.');
+  }
+  if (!yo) {
+    console.error('admin-usuarios: sin perfil para', quien.user.id);
+    return error(403, 'Tu cuenta no tiene perfil. Revisa la tabla perfiles en Supabase.');
+  }
+  if (yo.rol !== 'admin' || !yo.activo) {
+    console.error('admin-usuarios: no es admin activa:', yo.rol, yo.activo);
+    return error(403, 'Solo la administradora puede hacer esto.');
+  }
 
   let body: Record<string, unknown>;
   try {
