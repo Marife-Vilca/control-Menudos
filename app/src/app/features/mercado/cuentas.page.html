@@ -1,0 +1,47 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Cuentas y tickets</h1><span class="sub">Listos para guardar como imagen</span></div>
+  <div class="segmentado" role="tablist" aria-label="Tipo de ticket">
+    <button type="button" role="tab" [class.on]="tipo() === 'dia'" (click)="cambiarTipo('dia')">Venta del día</button>
+    <button type="button" role="tab" [class.on]="tipo() === 'semana'" (click)="cambiarTipo('semana')">Semanal</button>
+    <button type="button" role="tab" [class.on]="tipo() === 'prov'" (click)="cambiarTipo('prov')">Proveedores</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+
+<div class="dos">
+  <section class="col" aria-label="Lista">
+    @for (i of items(); track i.clave) {
+      <button type="button" class="lista-sel" [class.on]="i.clave === actual()?.clave" [attr.aria-pressed]="i.clave === actual()?.clave" (click)="elegir(i)">
+        <app-avatar [nombre]="i.nombre" [color]="i.color" [tam]="38" />
+        <span class="lista-sel__txt"><span class="lista-sel__nombre">{{ i.nombre }}</span><span class="lista-sel__sub">{{ i.sub }}</span></span>
+        <span class="lista-sel__monto">{{ soles(i.monto) }}</span>
+      </button>
+    } @empty {
+      <p class="tarjeta vacio">{{ tipo() === 'dia' ? 'No hay ventas por mayor hoy.' : tipo() === 'semana' ? 'No hay cuentas semanales esta semana.' : 'No hay compras esta semana.' }}</p>
+    }
+  </section>
+
+  <aside class="lado">
+    @if (actual(); as a) {
+      <app-ticket-mano [nombre]="a.nombre" [color]="a.color" [fecha]="a.fecha" [numero]="a.numero"
+        [grupos]="a.ticket.grupos" [totales]="a.ticket.totales" [estado]="a.ticket.estado" />
+      <div class="metodos">
+        <button type="button" (click)="imagen()">Guardar como imagen</button>
+        <button type="button" class="on" (click)="abrirPago()">Registrar pago</button>
+      </div>
+      @if (pagando()) {
+        <section class="tarjeta">
+          <span class="etiqueta">{{ a.pagar.tipo === 'prov' ? 'Le pagaste a ' + a.nombre : a.nombre + ' pagó' }}</span>
+          <div class="ln__campos"><span>S/</span><input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pagoMonto()" (input)="pagoMonto.set(val($event))" /></div>
+          <div class="metodos">
+            <button type="button" [class.on]="pagoMetodo() === 'yape'" (click)="pagoMetodo.set('yape')">Yape</button>
+            <button type="button" [class.on]="pagoMetodo() === 'efectivo'" (click)="pagoMetodo.set('efectivo')">Efectivo</button>
+          </div>
+          <button type="button" class="btn btn--ancho" (click)="pagar()">Guardar pago</button>
+        </section>
+      }
+    }
+  </aside>
+</div>

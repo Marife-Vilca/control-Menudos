@@ -1,0 +1,9 @@
+.guardado {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; background: var(--cs);
+  &__check { width: 36px; height: 36px; border-radius: 999px; background: var(--c); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  &__txt { display: flex; flex-direction: column; margin-right: auto; strong { font-size: 22px; } small { font-size: 12px; color: #5B6178; } }
+}
+.rojo { color: #A12F63; }
+.resultado { padding: 12px 16px; border-radius: 16px; background: var(--cs); color: var(--cd); font-weight: 800;
+  &--mal { background: #F8F1E6; color: #6B5430; } }
+.grande { font-size: 22px; }

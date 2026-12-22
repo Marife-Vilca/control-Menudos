@@ -1,0 +1,78 @@
+<!-- Barra superior del celular -->
+<div class="mb-bar">
+  <span class="logo logo--chico">VC</span>
+  <div class="mb-bar__txt">
+    <span class="mb-bar__titulo">{{ tituloPagina() }}</span>
+    <span class="mb-bar__rol">Rol {{ seccion().nombre }}</span>
+  </div>
+  <button type="button" class="mb-bar__menu" (click)="menuAbierto.set(true)" [attr.aria-expanded]="menuAbierto()">
+    <app-icono nombre="menu" [tam]="18" [grosor]="2.2" />Menú
+  </button>
+</div>
+
+@if (menuAbierto()) {
+  <div class="mb-sheet" role="dialog" aria-label="Menú" (click)="menuAbierto.set(false)">
+    <nav [attr.aria-label]="'Menú de ' + seccion().nombre" (click)="$event.stopPropagation()">
+      <span class="mb-sheet__asa" aria-hidden="true"></span>
+      <div class="mb-sheet__cab">
+        <div>
+          <span class="mb-sheet__titulo">Menú</span>
+          <span class="mb-sheet__sub">{{ seccion().nombre }} · Rol {{ seccion().nombre }}</span>
+        </div>
+        <button type="button" class="mb-sheet__cerrar" aria-label="Cerrar menú" (click)="menuAbierto.set(false)">
+          <app-icono nombre="cerrar" [grosor]="2.2" />
+        </button>
+      </div>
+      <div class="mosaicos">
+        @for (item of principales(); track item.ruta) {
+          <ng-container [ngTemplateOutlet]="mosaico" [ngTemplateOutletContext]="{ $implicit: item }" />
+        }
+      </div>
+      @for (g of grupos(); track g.titulo) {
+        <span class="mb-sheet__grupo">{{ g.titulo }}</span>
+        <div class="mosaicos">
+          @for (item of g.items; track item.ruta) {
+            <ng-container [ngTemplateOutlet]="mosaico" [ngTemplateOutletContext]="{ $implicit: item }" />
+          }
+        </div>
+      }
+      @if (esAdminDeVisita()) {
+        <a routerLink="/admin" class="mosaico">Volver a Admin</a>
+      }
+      <button type="button" class="salir salir--grande" (click)="salir()"><app-icono nombre="salir" />Salir</button>
+    </nav>
+  </div>
+}
+
+<ng-template #mosaico let-item>
+  <a class="mosaico" [routerLink]="link(item)" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: !item.ruta }"
+     ariaCurrentWhenActive="page">
+    <span class="mosaico__icono"><app-icono [nombre]="item.icono" /></span>
+    <span>{{ item.texto }}</span>
+    @if (insignia(item)) { <span class="insignia insignia--chica">{{ insignia(item) }}</span> }
+  </a>
+</ng-template>
+
+<!-- Menú lateral de computadora -->
+<nav class="dsk-nav" [attr.aria-label]="'Menú de ' + seccion().nombre">
+  <div class="marca">
+    <span class="logo">VC</span>
+    <div>
+      <span class="marca__nombre">Virgen de Chapi</span>
+      <span class="marca__rol">Rol {{ seccion().nombre }}</span>
+    </div>
+  </div>
+  @for (item of seccion().menu; track item.ruta) {
+    <a class="nav-item" [routerLink]="link(item)" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: !item.ruta }"
+       ariaCurrentWhenActive="page">
+      <app-icono [nombre]="item.icono" />{{ item.texto }}
+      @if (insignia(item)) { <span class="insignia">{{ insignia(item) }}</span> }
+    </a>
+  }
+  @if (esAdminDeVisita()) {
+    <a routerLink="/admin" class="nav-item nav-item--volver">← Volver a Admin</a>
+  }
+  <button type="button" class="salir" (click)="salir()"><app-icono nombre="salir" />Salir</button>
+</nav>
+
+<router-outlet />

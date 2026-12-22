@@ -1,0 +1,112 @@
+<h1 class="titulo">Configuración</h1>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (guardado()) { <p class="aviso-rol" role="status">✓ {{ guardado() }}</p> }
+
+<section class="tarjeta">
+  <div class="fila-tarjeta">
+    <h2 class="h2-grande">Proveedores</h2>
+    <button type="button" class="btn btn--chico" (click)="nuevoProv.set(!nuevoProv())" [attr.aria-expanded]="nuevoProv()">+ Nuevo proveedor</button>
+  </div>
+
+  @if (nuevoProv()) {
+    <form class="form-caja" (ngSubmit)="crearProveedor()">
+      <label class="campo">Nombre<input name="nombre" [(ngModel)]="prov.nombre" placeholder="Ej. Noemí" /></label>
+      <label class="campo">S/ por kilo<input name="precio" [(ngModel)]="prov.precio" inputmode="decimal" placeholder="1.50" /></label>
+      <label class="campo">Agua por menudo<input name="agua" [(ngModel)]="prov.agua" inputmode="decimal" placeholder="0.00" /></label>
+      <label class="campo">Lavador propio (S/ c/u)<input name="lavador" [(ngModel)]="prov.lavador" inputmode="decimal" placeholder="vacío = no tiene" /></label>
+      <div class="campo">Color
+        <div class="colores" role="radiogroup" aria-label="Color del proveedor">
+          @for (c of colores; track c.c) {
+            <button type="button" role="radio" class="color" [class.on]="prov.color === c.c" [style.background]="c.c"
+              [attr.aria-checked]="prov.color === c.c" [attr.aria-label]="'Color ' + c.n" (click)="prov.color = c.c"></button>
+          }
+        </div>
+      </div>
+      <button type="submit" class="btn btn--chico">Guardar</button>
+    </form>
+  }
+
+  <div class="tabla-scroll">
+    <table class="tabla tabla--min">
+      <thead><tr><th scope="col">Nombre</th><th scope="col">S/ por kilo</th><th scope="col">Agua c/u</th><th scope="col">Lavador propio c/u</th><th scope="col" class="centro">Activo</th></tr></thead>
+      <tbody>
+        @for (p of proveedores(); track p.id) {
+          <tr [class.apagado]="!p.activo">
+            <td><span class="con-avatar"><app-avatar [nombre]="p.nombre" [color]="p.color" [tam]="30" />{{ p.nombre }}</span></td>
+            <td><input class="celda" inputmode="decimal" [attr.aria-label]="'Precio por kilo de ' + p.nombre" [value]="p.precio_kg.toFixed(2)" (change)="cambiarProveedor(p, 'precio_kg', $any($event.target).value)" /></td>
+            <td><input class="celda" inputmode="decimal" [attr.aria-label]="'Agua de ' + p.nombre" [value]="p.agua_por_menudo.toFixed(2)" (change)="cambiarProveedor(p, 'agua_por_menudo', $any($event.target).value)" /></td>
+            <td>
+              <input class="celda" inputmode="decimal" [attr.aria-label]="'Lavador de ' + p.nombre" [placeholder]="'no tiene'"
+                [value]="p.tiene_lavador ? p.tarifa_lavador.toFixed(2) : ''" (change)="cambiarProveedor(p, 'tarifa_lavador', $any($event.target).value || '0')" />
+            </td>
+            <td class="centro">
+              <button type="button" class="chip chip-boton" [class.chip--arena]="!p.activo" (click)="alternarActivoProveedor(p)">{{ p.activo ? 'Sí' : 'No' }}</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="vacio">Todavía no hay proveedores. Agrega el primero con “+ Nuevo proveedor”.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grilla">
+  <section class="tarjeta">
+    <div class="fila-tarjeta">
+      <h2 class="h2-grande">Trabajadores</h2>
+      <button type="button" class="btn btn--chico btn--borde" (click)="nuevoTrab.set(!nuevoTrab())">+ Nuevo</button>
+    </div>
+    @if (nuevoTrab()) {
+      <form class="form-caja" (ngSubmit)="crearTrabajador()">
+        <label class="campo">Nombre<input name="tnombre" [(ngModel)]="trab.nombre" placeholder="Ej. José Luis" /></label>
+        <label class="campo">Camal c/u<input name="tcamal" [(ngModel)]="trab.camal" inputmode="decimal" placeholder="4.00" /></label>
+        <label class="campo">Chacra c/u<input name="tchacra" [(ngModel)]="trab.chacra" inputmode="decimal" placeholder="5.00" /></label>
+        <button type="submit" class="btn btn--chico">Guardar</button>
+      </form>
+    }
+    <table class="tabla">
+      <thead><tr><th scope="col">Nombre</th><th scope="col">Camal c/u</th><th scope="col">Chacra c/u</th></tr></thead>
+      <tbody>
+        @for (t of trabajadores(); track t.id) {
+          <tr>
+            <td>{{ t.nombre }}</td>
+            <td><input class="celda" inputmode="decimal" [attr.aria-label]="'Camal ' + t.nombre" [value]="t.tarifa_camal.toFixed(2)" (change)="cambiarTrabajador(t, 'tarifa_camal', $any($event.target).value)" /></td>
+            <td><input class="celda" inputmode="decimal" [attr.aria-label]="'Chacra ' + t.nombre" [value]="t.tarifa_chacra.toFixed(2)" (change)="cambiarTrabajador(t, 'tarifa_chacra', $any($event.target).value)" /></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3" class="vacio">Todavía no hay trabajadores.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <section class="tarjeta tarjeta--rol">
+    <h2 class="h2-grande">Tarifas fijas</h2>
+    <div class="tarifa">
+      <label for="mov">Mototaxi · por menudo</label>
+      <div class="tarifa__caja">
+        <span class="tarifa__s">S/</span>
+        <input id="mov" inputmode="decimal" [value]="tarifas().mototaxi_por_menudo.toFixed(2)" (change)="cambiarTarifa('mototaxi_por_menudo', $any($event.target).value)" />
+        <span class="tarifa__nota">2 = {{ soles(tarifas().mototaxi_por_menudo * 2) }}</span>
+      </div>
+    </div>
+    <div class="tarifa">
+      <label for="flete">Flete camal → mercado · por viaje</label>
+      <div class="tarifa__caja">
+        <span class="tarifa__s">S/</span>
+        <input id="flete" inputmode="decimal" [value]="tarifas().flete_por_viaje.toFixed(2)" (change)="cambiarTarifa('flete_por_viaje', $any($event.target).value)" />
+        <span class="tarifa__nota">monto fijo</span>
+      </div>
+    </div>
+    <div class="tarifa">
+      <label for="desc">Descarne · por cabeza</label>
+      <div class="tarifa__caja">
+        <span class="tarifa__s">S/</span>
+        <input id="desc" inputmode="decimal" [value]="tarifas().descarne_por_cabeza.toFixed(2)" (change)="cambiarTarifa('descarne_por_cabeza', $any($event.target).value)" />
+        <span class="tarifa__nota">20 = {{ soles(tarifas().descarne_por_cabeza * 20) }}</span>
+      </div>
+    </div>
+  </section>
+</div>

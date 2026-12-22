@@ -1,0 +1,113 @@
+<header class="cabecera">
+  <div class="cabecera__txt">
+    <h1 class="titulo">Pagos</h1>
+    <span class="sub semana">
+      <button type="button" class="flecha" aria-label="Semana anterior" (click)="moverSemana(-1)">‹</button>
+      {{ rango() }}
+      <button type="button" class="flecha" aria-label="Semana siguiente" (click)="moverSemana(1)">›</button>
+    </span>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<div class="dos">
+  <section class="lista" aria-label="Pagos de la semana">
+    <div class="leyenda">
+      <span><i class="punto punto--ordenar"></i>Por ordenar</span>
+      <span><i class="punto punto--dada"></i>Orden dada</span>
+      <span><i class="punto punto--pagado"></i>Pagado</span>
+    </div>
+    @for (f of filas(); track f.clave) {
+      <div class="pg-row" [class]="'pg-row pg-row--' + f.estado">
+        <app-avatar [nombre]="f.nombre" [color]="f.color" [tam]="36" />
+        <button type="button" class="pg-row__info" (click)="ver(f)">
+          <span class="pg-row__nombre">{{ f.nombre }}</span>
+          <span class="pg-row__tipo">{{ f.tipo }}</span>
+        </button>
+        <span class="pg-row__monto">{{ soles(f.total) }}</span>
+        <button type="button" class="pg-btn" [class.on]="f.estado === 'pagada'" [disabled]="f.estado !== 'por_ordenar' || ocupado() === f.clave"
+          (click)="darOrden(f)">{{ textoBoton(f) }}</button>
+      </div>
+    } @empty {
+      <p class="tarjeta vacio">No hay nada que pagar esta semana todavía.</p>
+    }
+    <p class="nota">“Dar orden” la manda a Especial. Solo Especial la marca como pagada.</p>
+  </section>
+
+  <article class="ticket" aria-label="Ticket">
+    <div class="ticket-tabs" role="tablist" aria-label="Tipo de ticket">
+      <button type="button" role="tab" [class.on]="ticket() === 'prov'" (click)="ticket.set('prov')">Proveedor</button>
+      <button type="button" role="tab" [class.on]="ticket() === 'lav'" (click)="ticket.set('lav')">Lavador</button>
+      <button type="button" role="tab" [class.on]="ticket() === 'mov'" (click)="ticket.set('mov')">Movilidad</button>
+      <button type="button" role="tab" [class.on]="ticket() === 'desc'" (click)="ticket.set('desc')">Descarne</button>
+    </div>
+
+    <div #hoja class="ticket__cuerpo">
+      @switch (ticket()) {
+        @case ('prov') {
+          @if (provTicket(); as t) {
+            <div class="ticket__cab">
+              <span class="con-avatar"><app-avatar [nombre]="t.p.nombre" [color]="t.p.color" [tam]="32" /><span class="ticket__nombre">{{ t.p.nombre }}</span></span>
+              <span class="ticket__precio">{{ t.precio }}</span>
+            </div>
+            @for (d of t.dias; track d.fecha + d.dia) {
+              <div class="dia">
+                <div class="dia__cab"><span>{{ d.dia }}</span><span>{{ d.kg }}</span></div>
+                <div class="dia__pesos">@for (w of d.pesos; track $index) { <span>{{ w }}</span> }</div>
+                <div class="dia__pie"><span>{{ d.detalle }}</span><strong>{{ d.total }}</strong></div>
+              </div>
+            }
+            <div class="resumen">
+              <div class="linea"><span>Semana</span><strong>{{ soles(t.semana) }}</strong></div>
+              <div class="linea"><span>+ Saldo anterior</span><strong>{{ soles(t.anterior) }}</strong></div>
+            </div>
+            <div class="total-rol"><span>Total a pagar</span><span>{{ soles(t.total) }}</span></div>
+            @for (a of t.avisos; track a) { <span class="aviso-chico">{{ a }}</span> }
+          } @else {
+            <p class="vacio">No hay días de proveedores esta semana.</p>
+          }
+        }
+        @case ('lav') {
+          @if (lavTicket(); as t) {
+            <span class="ticket__nombre">{{ t.t.nombre }}</span>
+            @for (l of t.lineas; track l.txt) { <div class="linea"><span>{{ l.txt }}</span><strong>{{ soles(l.monto) }}</strong></div> }
+            <div class="total-rol"><span>{{ t.n }} menudos</span><span>{{ soles(t.total) }}</span></div>
+          } @else {
+            <p class="vacio">No hay lavado registrado esta semana.</p>
+          }
+        }
+        @case ('mov') {
+          @let m = movTicket();
+          <span class="ticket__nombre">Movilidad</span>
+          <span class="ticket__grupo">Mototaxi · {{ soles(m.tarifaMoto) }} por menudo</span>
+          @for (l of m.moto; track l.txt) { <div class="linea"><span>{{ l.txt }}</span><strong>{{ soles(l.monto) }}{{ l.pagado ? ' ✓' : '' }}</strong></div> }
+          <span class="ticket__grupo">Flete camal → mercado · {{ soles(m.tarifaFlete) }} por viaje</span>
+          @if (m.fleteViajes) {
+            <div class="linea"><span>{{ m.fleteViajes }} viaje{{ m.fleteViajes > 1 ? 's' : '' }} ({{ m.fleteDias }})</span><strong>{{ soles(m.fleteMonto) }}{{ m.fletePagado ? ' ✓' : '' }}</strong></div>
+          }
+          <div class="total-rol"><span>Total semana</span><span>{{ soles(m.total) }}</span></div>
+        }
+        @case ('desc') {
+          @let d = descTicket();
+          <div class="ticket__cab"><span class="ticket__nombre">Descarne de cabezas</span><span class="ticket__precio">{{ soles(d.tarifa) }} por cabeza</span></div>
+          @for (l of d.lineas; track l.txt) { <div class="linea"><span>{{ l.txt }}</span><strong>{{ soles(l.monto) }}</strong></div> }
+          <div class="resumen resumen--punteado">
+            <div class="linea"><span>Semana · {{ d.cabezas }} cabezas</span><strong>{{ soles(d.semana) }}</strong></div>
+            <div class="linea arena"><span>+ Anterior sin pagar</span><strong>{{ soles(d.anterior) }}</strong></div>
+          </div>
+          <div class="total-rol"><span>Total a pagar</span><span>{{ soles(d.total) }}</span></div>
+          @if (d.estado !== 'por_ordenar') {
+            <span class="aviso-rol">{{ d.estado === 'pagada' ? '✓ Especial lo pagó. La semana nueva empieza en S/ 0.00.' : 'Enviado a Especial. Si no se paga, pasa como anterior al próximo ticket.' }}</span>
+          }
+        }
+      }
+    </div>
+    @if (ticket() === 'desc' && descTicket().estado === 'por_ordenar' && descTicket().total > 0) {
+      <div class="ticket__acciones">
+        <button type="button" class="btn btn--ancho btn--oscuro" (click)="darOrden(filas().find(f => f.destino === 'descarne')!)">Cerrar semana y enviar a Especial</button>
+      </div>
+    }
+    <div class="ticket__acciones"><button type="button" class="btn btn--borde btn--ancho" (click)="guardarImagen()">Guardar ticket como imagen</button></div>
+  </article>
+</div>

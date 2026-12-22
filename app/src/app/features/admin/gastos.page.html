@@ -1,0 +1,50 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Gastos</h1><span class="sub">En qué se va la plata: casa, mercado y camal.</span></div>
+  <div class="segmentado" role="radiogroup" aria-label="Periodo">
+    <button type="button" role="radio" [class.on]="ver() === 'sem'" [attr.aria-checked]="ver() === 'sem'" (click)="ver.set('sem')">Esta semana</button>
+    <button type="button" role="radio" [class.on]="ver() === 'mes'" [attr.aria-checked]="ver() === 'mes'" (click)="ver.set('mes')">{{ mesNombre }}</button>
+  </div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<section class="kpi-grid">
+  @for (k of kpis(); track k.txt) {
+    <div class="kpi" [class.kpi--rol]="k.rol"><span class="kpi__label">{{ k.txt }}</span><span class="kpi__valor">{{ k.val }}</span><span class="kpi__sub">{{ k.sub }}</span></div>
+  }
+</section>
+
+<div class="dos">
+  <section class="tarjeta col">
+    <div class="fila-tarjeta">
+      <h2 class="auto">{{ ver() === 'sem' ? 'Gastos por día' : 'Gastos por semana' }}</h2>
+      @for (l of reparto(); track l.n) { <span class="leyenda"><i [style.background]="l.color"></i>{{ l.n }}</span> }
+    </div>
+    <div class="pilas">
+      @for (b of barras(); track b.txt) {
+        <div class="pila"><span class="pila__total">{{ b.total }}</span>
+          <div class="pila__barra">@for (p of b.partes; track $index) { <span [style.background]="p.color" [style.height.px]="p.alto"></span> }</div>
+          <span class="pila__txt">{{ b.txt }}</span></div>
+      }
+    </div>
+  </section>
+  <section class="tarjeta lado">
+    <h2>De cada S/ 100 gastados</h2>
+    <div class="reparto">@for (r of reparto(); track r.n) { <span [style.background]="r.color" [style.flex-grow]="r.pct || 0.0001"></span> }</div>
+    @for (r of reparto(); track r.n) { <div class="linea"><span class="leyenda"><i [style.background]="r.color"></i>{{ r.n }}</span><strong>S/ {{ r.pct }}</strong></div> }
+    <span class="sub sub--chico">La casa no se resta de la ganancia del negocio. Se ve aparte para saber cuánto se lleva.</span>
+  </section>
+</div>
+
+<div class="cats">
+  @for (c of cats(); track c.n) {
+    <section class="tarjeta">
+      <div class="linea"><h2 class="leyenda leyenda--h"><i [style.background]="c.color"></i>{{ c.n }}</h2><strong>{{ soles(c.total) }}</strong></div>
+      @for (i of c.items; track i.n) {
+        <div class="cat-item"><div class="linea"><span>{{ i.n }}</span><strong>{{ soles(i.monto) }}</strong></div>
+          <div class="barra-h"><div [style.width.%]="i.ancho" [style.background]="c.color"></div></div></div>
+      } @empty { <p class="vacio">Sin gastos.</p> }
+      <a [routerLink]="c.ruta" class="ver">{{ c.link }}</a>
+    </section>
+  }
+</div>

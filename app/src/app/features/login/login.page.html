@@ -1,0 +1,79 @@
+<div class="fondo">
+  <span class="burbuja b1" aria-hidden="true"></span>
+  <span class="burbuja b2" aria-hidden="true"></span>
+  <span class="burbuja b3" aria-hidden="true"></span>
+
+  <div class="tarjeta-login">
+    <aside class="izq">
+      <div class="marca">
+        <div class="logo" aria-hidden="true">VC</div>
+        <div>
+          <strong>Virgen de Chapi</strong>
+          <small>Control de menudos</small>
+        </div>
+      </div>
+
+      <div class="dibujo" aria-hidden="true">
+        <svg viewBox="0 0 360 300">
+          <circle cx="180" cy="160" r="128" fill="#E4E0F7" />
+          <circle cx="120" cy="120" r="56" fill="#EFECFB" />
+          <!-- Puesto del mercado -->
+          <rect x="88" y="128" width="184" height="104" rx="10" fill="#FFFFFF" />
+          <rect x="96" y="214" width="168" height="10" rx="5" fill="#E3D5BC" />
+          <path d="M78 96h204l-10 36H88z" fill="#C2593F" />
+          <path d="M112 96h24l-4 36h-24zM160 96h24l-2 36h-24zM208 96h24l0 36h-24zM256 96h18l-2 36h-20z" fill="#F7EADF" />
+          <path d="M88 132c8 10 20 10 28 0 8 10 20 10 28 0 8 10 20 10 28 0 8 10 20 10 28 0 8 10 20 10 28 0 8 10 20 10 28 0 8 10 20 10 28 0" fill="none" stroke="#C2593F" stroke-width="6" stroke-linecap="round" />
+          <rect x="92" y="80" width="176" height="18" rx="9" fill="#2A2170" />
+          <!-- Balanza -->
+          <rect x="120" y="180" width="56" height="34" rx="8" fill="#2F6BDB" />
+          <rect x="128" y="186" width="40" height="12" rx="4" fill="#E6EEFC" />
+          <ellipse cx="148" cy="174" rx="34" ry="7" fill="#9DB7E8" />
+          <!-- Canasta -->
+          <path d="M196 182h60l-8 32h-44z" fill="#D9C29A" />
+          <path d="M202 192h48M206 202h40" stroke="#B49866" stroke-width="3" stroke-linecap="round" />
+          <circle cx="212" cy="178" r="10" fill="#7A56E0" />
+          <circle cx="230" cy="174" r="12" fill="#14866D" />
+          <circle cx="246" cy="179" r="9" fill="#C2593F" />
+          <!-- Hojitas -->
+          <path d="M60 236c0-30 24-46 40-46-2 26-18 44-40 46z" fill="#14866D" />
+          <path d="M62 234c12-14 22-24 34-40" stroke="#EFECFB" stroke-width="2" fill="none" />
+          <path d="M300 236c0-24-18-38-32-38 2 22 14 36 32 38z" fill="#5FA58F" />
+          <rect x="40" y="234" width="280" height="8" rx="4" fill="#EFECFB" />
+        </svg>
+      </div>
+
+      <p class="lema">Camal y mercado,<br />todo en un solo lugar.</p>
+      <small class="copy">© 2026 Comercial Virgen de Chapi</small>
+      <svg class="ola" viewBox="0 0 120 600" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0h40c60 90-40 190 20 300s80 200 20 300H0z" fill="#F4F2FC" />
+      </svg>
+    </aside>
+
+    <main class="der">
+      <form class="form" (ngSubmit)="entrar()" autocomplete="on">
+        <h1>Iniciar sesión</h1>
+        <p class="hint">Escribe tu usuario y tu contraseña.</p>
+
+        <label class="l-campo">
+          <span>Usuario</span>
+          <input name="usuario" [(ngModel)]="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tu usuario" autofocus />
+        </label>
+
+        <label class="l-campo">
+          <span>Contraseña</span>
+          <span class="clave">
+            <input name="clave" [(ngModel)]="clave" [type]="verClave() ? 'text' : 'password'" autocomplete="current-password" placeholder="Tu contraseña" />
+            <button type="button" class="ver" [attr.aria-pressed]="verClave()" (click)="verClave.set(!verClave())">{{ verClave() ? 'Ocultar' : 'Ver' }}</button>
+          </span>
+        </label>
+
+        @if (error(); as mensaje) {
+          <p class="error" role="alert">{{ mensaje }}</p>
+        }
+
+        <button type="submit" class="entrar" [disabled]="cargando()">{{ cargando() ? 'Entrando…' : 'Entrar' }}</button>
+      </form>
+      <p class="pie">¿Olvidaste tu contraseña? Pídele a la administradora que te la cambie.</p>
+    </main>
+  </div>
+</div>

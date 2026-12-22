@@ -1,0 +1,85 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Venta por mayor</h1><span class="sub">{{ fechaTxt }}</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<div class="dos">
+  <div class="col">
+    <section class="tarjeta">
+      <div class="fila-paso"><span class="paso">1</span><h2 class="paso__titulo">Cliente</h2><a routerLink="/mercado/clientes" class="enlace">+ Nuevo</a></div>
+      <div class="chips">
+        @for (c of clientes(); track c.id) {
+          <button type="button" class="chip-cli" [class.on]="c.id === cli()" [attr.aria-pressed]="c.id === cli()" (click)="elegir(c)">
+            <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="34" />
+            <span class="chip-cli__txt"><span>{{ c.nombre }}</span><small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}</small></span>
+          </button>
+        } @empty { <p class="vacio">Agrega clientes en <a routerLink="/mercado/clientes">Clientes</a>.</p> }
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <div class="fila-paso"><span class="paso">2</span><h2 class="paso__titulo">Lo que lleva</h2></div>
+      <div class="chips">
+        @for (p of productos(); track p.id) { <button type="button" class="chip-prod" (click)="agregar(p)">+ {{ p.nombre }}</button> }
+      </div>
+      @for (l of lineas(); track $index; let i = $index) {
+        <div class="ln">
+          <div class="ln__cab">
+            <span class="ln__nombre">{{ l.p.nombre }}</span>
+            <div class="segmentado segmentado--gris segmentado--mini">
+              <button type="button" [class.on]="l.modo === 'monto'" (click)="cambiar(i, { modo: 'monto' })">En soles</button>
+              <button type="button" [class.on]="l.modo === 'kilo'" (click)="cambiar(i, { modo: 'kilo' })">Kilo × precio</button>
+            </div>
+            <button type="button" class="mini-btn" aria-label="Quitar" (click)="quitar(i)">✕</button>
+          </div>
+          @if (l.modo === 'monto') {
+            <div class="ln__campos">
+              <span>S/</span><input class="ln-in" inputmode="decimal" placeholder="0.00" aria-label="Monto en soles" [value]="l.soles" (input)="cambiar(i, { soles: val($event) })" />
+              <input class="ln-in" inputmode="decimal" placeholder="kilos (opcional)" aria-label="Kilos" [value]="l.kg" (input)="cambiar(i, { kg: val($event) })" /><span>kg</span>
+            </div>
+          } @else {
+            <div class="ln__campos">
+              <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.0" aria-label="Kilos" [value]="l.kg" (input)="cambiar(i, { kg: val($event) })" /><span>kg ×</span>
+              <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Precio por kilo" [value]="l.precio" (input)="cambiar(i, { precio: val($event) })" />
+              <strong>= S/ {{ plano(totalLinea(l)) }}</strong>
+            </div>
+          }
+        </div>
+      }
+      <div class="extra">
+        <span class="extra__txt">+ Pasaje</span>
+        <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" aria-label="Pasaje" [value]="pasaje()" (input)="pasaje.set(val($event))" />
+      </div>
+      <div class="extra extra--col">
+        <div class="extra__fila"><span class="extra__txt extra__txt--desc">− Descuentos</span><button type="button" class="btn btn--chico btn--borde" (click)="agregarDesc()">+ Descuento</button></div>
+        @for (d of descs(); track $index; let i = $index) {
+          <div class="ln__campos">
+            <input class="ln-in" placeholder="¿De qué? ej. chicharrón" aria-label="Motivo del descuento" [value]="d.c" (input)="cambiarDesc(i, { c: val($event) })" />
+            <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Monto del descuento" [value]="d.m" (input)="cambiarDesc(i, { m: val($event) })" />
+            <button type="button" class="mini-btn" aria-label="Quitar descuento" (click)="quitarDesc(i)">✕</button>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <aside class="lado">
+    <app-ticket-mano [nombre]="cliente()?.nombre ?? '—'" [color]="cliente()?.color ?? null" [fecha]="ddmm(hoy) + '/' + hoy.slice(0, 4)"
+      [numero]="'VENTA #' + (numero() + '').padStart(3, '0')" [grupos]="ticket().grupos" [totales]="ticket().totales" [estado]="ticket().estado" />
+    <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar ticket como imagen</button>
+    <section class="tarjeta">
+      <span class="etiqueta">¿Cómo pagó?</span>
+      <div class="metodos">
+        <button type="button" [class.on]="metodo() === 'yape'" (click)="elegirMetodo('yape')">Yape</button>
+        <button type="button" [class.on]="metodo() === 'efectivo'" (click)="elegirMetodo('efectivo')">Efectivo</button>
+        <button type="button" [class.on]="metodo() === 'no_pago'" (click)="elegirMetodo('no_pago')">No pagó</button>
+      </div>
+      @if (metodo() !== 'no_pago') {
+        <div class="ln__campos"><span>Pagó S/</span><input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pago() === '' ? plano(total()) : pago()" (input)="pago.set(val($event))" /></div>
+      }
+      <span class="sub sub--chico">{{ nota() }}</span>
+      <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="guardar()">{{ guardando() ? 'Guardando…' : 'Guardar y ver cuenta' }}</button>
+    </section>
+  </aside>
+</div>

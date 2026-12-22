@@ -1,0 +1,48 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Yapes del celular</h1><span class="sub">Los Yapes que llegaron al celular de Especial. Aquí dices de quién son los que no reconocí.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
+
+<section class="kpi-grid">
+  <div class="kpi kpi--rol"><span class="kpi__label">Sin dueño</span><span class="kpi__valor">{{ sinDueno().length }}</span><span class="kpi__sub">elige de quién es</span></div>
+  <div class="kpi kpi--arena"><span class="kpi__label">Sin venta</span><span class="kpi__valor">{{ sinVenta().length }}</span><span class="kpi__sub">se sabe el cliente, falta la venta</span></div>
+  <div class="kpi"><span class="kpi__label">Unidos solos</span><span class="kpi__valor">{{ unidos().length }}</span><span class="kpi__sub">últimos 30 días</span></div>
+</section>
+
+<section class="tarjeta">
+  <h2>No sé de quién son</h2>
+  @for (n of sinDueno(); track n.id) {
+    <div class="fila suelta">
+      <span class="fila__txt"><strong>{{ n.nombre_yape }}</strong><br /><small class="muted">{{ cuando(n) }}</small></span>
+      <strong>{{ soles(n.monto) }}</strong>
+      <select class="ln-in" [attr.aria-label]="'¿De quién es el Yape de ' + n.nombre_yape + '?'" (change)="esDe(n, $any($event.target).value)">
+        <option value="">Es de…</option>
+        @for (c of clientes(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+      </select>
+      <button type="button" class="btn btn--borde btn--chico" (click)="ignorar(n)">No es de un cliente</button>
+    </div>
+  } @empty { <p class="vacio">{{ cargando() ? 'Cargando…' : '✓ Todos los Yapes tienen dueño.' }}</p> }
+</section>
+
+@if (sinVenta().length) {
+  <section class="tarjeta">
+    <h2>Se sabe el cliente, pero no hay venta con ese monto</h2>
+    @for (n of sinVenta(); track n.id) {
+      <div class="fila suelta">
+        <span class="fila__txt"><strong>{{ nombre(n.cliente_id) }}</strong><br /><small class="muted">Yape de {{ n.nombre_yape }} · {{ cuando(n) }}</small></span>
+        <strong>{{ soles(n.monto) }}</strong>
+        <button type="button" class="btn btn--borde btn--chico" (click)="ignorar(n)">Ya lo revisé</button>
+      </div>
+    }
+    <span class="sub sub--chico">Puede ser un pago a cuenta o una venta que todavía no se anotó en Mercado. Cuando se anote, se une solo.</span>
+  </section>
+}
+
+<section class="tarjeta">
+  <h2>Unidos solos</h2>
+  @for (n of unidos(); track n.id) {
+    <div class="fila"><span class="fila__txt"><strong>{{ nombre(n.cliente_id) }}</strong><br /><small class="muted">Yape de {{ n.nombre_yape }} · {{ cuando(n) }}</small></span><strong>{{ soles(n.monto) }}</strong><span class="chip">✓</span></div>
+  } @empty { <p class="vacio">Todavía no llegó ninguno.</p> }
+</section>

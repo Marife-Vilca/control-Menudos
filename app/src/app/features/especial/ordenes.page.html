@@ -1,0 +1,47 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Órdenes de pago</h1><span class="sub">Las manda el Camal. Tú pagas y pones ✓.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+
+<section class="kpi-grid">
+  <div class="kpi kpi--rol"><span class="kpi__label">Por pagar</span><span class="kpi__valor">{{ soles(kPagar()) }}</span><span class="kpi__sub">{{ pendientes().length }} orden{{ pendientes().length === 1 ? '' : 'es' }} del camal</span></div>
+  <div class="kpi"><span class="kpi__label">Pagado esta semana</span><span class="kpi__valor">{{ soles(kPagado()) }}</span></div>
+</section>
+
+<div class="segmentado" role="radiogroup" aria-label="Ver">
+  <button type="button" role="radio" [class.on]="ver() === 'pend'" [attr.aria-checked]="ver() === 'pend'" (click)="ver.set('pend')">Por pagar</button>
+  <button type="button" role="radio" [class.on]="ver() === 'pag'" [attr.aria-checked]="ver() === 'pag'" (click)="ver.set('pag')">Pagados</button>
+</div>
+
+<div class="dos">
+  <section class="col" aria-label="Órdenes">
+    @for (o of lista(); track o.id) {
+      <button type="button" class="lista-sel" [class.on]="o.id === actual()?.id" [attr.aria-pressed]="o.id === actual()?.id" (click)="elegir(o)">
+        <app-avatar [nombre]="nombre(o)" [color]="color(o)" [tam]="38" />
+        <span class="lista-sel__txt"><span class="lista-sel__nombre">{{ nombre(o) }}</span><span class="lista-sel__sub">{{ sub(o) }}</span></span>
+        <span class="lista-sel__monto">{{ soles(o.total) }}</span>
+      </button>
+    } @empty { <p class="tarjeta vacio">{{ ver() === 'pend' ? 'No hay nada por pagar.' : 'Todavía no hay pagos.' }}</p> }
+  </section>
+
+  <aside class="lado">
+    @if (ticket(); as t) {
+      <app-ticket-mano [nombre]="t.nombre" [color]="t.color" [fecha]="t.fecha" [numero]="t.numero" [grupos]="t.grupos" [totales]="t.totales" [estado]="t.estado" />
+      <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar como imagen</button>
+      @if (actual()?.estado === 'enviada') {
+        <section class="tarjeta">
+          <span class="etiqueta">¿Cómo pagaste?</span>
+          <div class="metodos" role="radiogroup">
+            @for (m of metodos; track m.m) { <button type="button" role="radio" [class.on]="metodo() === m.m" [attr.aria-checked]="metodo() === m.m" (click)="metodo.set(m.m)">{{ m.txt }}</button> }
+          </div>
+          <div class="ln__campos"><span>Pagaste</span><span>S/</span>
+            <input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pago() === '' ? plano(actual()!.total) : pago()" (input)="pago.set(val($event))" /></div>
+          @if (falta() > 0.004) { <span class="aviso-arena">Faltan {{ soles(falta()) }}. Pasa como anterior en la orden de la próxima semana.</span> }
+          <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="pagar()">{{ guardando() ? 'Guardando…' : '✓ Pagado' }}</button>
+        </section>
+      }
+    }
+  </aside>
+</div>

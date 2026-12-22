@@ -1,0 +1,49 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Canastas de fin de año</h1><span class="sub">Dos tipos de canasta según cuánto compró cada cliente en el año.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+
+<div class="canastas">
+  <section class="tarjeta">
+    <div class="fila-tarjeta"><span class="emoji" aria-hidden="true">🧺</span><h2 class="auto">Canasta grande</h2><span class="chip chip--grande">{{ nG() }}</span></div>
+    <label class="frase">Para quien compró desde S/ <input class="num-in" inputmode="decimal" [value]="plano(config().tope_grande)" (change)="cambiarConfig('tope_grande', $any($event.target).value)" /> en el año</label>
+    @if (sugerido(); as s) {
+      <div class="sugerido">
+        <span><strong>Sugerido: {{ soles(s.monto) }}</strong><br /><small class="muted">Así reciben canasta grande {{ s.reciben }} de {{ s.de }} clientes: los que más compraron este año.</small></span>
+        @if (s.monto !== config().tope_grande) { <button type="button" class="btn btn--borde btn--chico" [disabled]="guardando()" (click)="usarSugerido()">Usar sugerido</button> }
+        @else { <span class="chip">✓ Usando el sugerido</span> }
+      </div>
+    }
+    <label class="frase">Cuesta S/ <input class="num-in" inputmode="decimal" [value]="plano(config().costo_grande)" (change)="cambiarConfig('costo_grande', $any($event.target).value)" /> cada una</label>
+  </section>
+  <section class="tarjeta">
+    <div class="fila-tarjeta"><span class="emoji" aria-hidden="true">🧺</span><h2 class="auto">Canasta normal</h2><span class="chip chip--grande chip--arena">{{ nN() }}</span></div>
+    <span class="muted">Para todos los demás clientes activos</span>
+    <label class="frase">Cuesta S/ <input class="num-in" inputmode="decimal" [value]="plano(config().costo_normal)" (change)="cambiarConfig('costo_normal', $any($event.target).value)" /> cada una</label>
+  </section>
+  <section class="tarjeta tarjeta--rol">
+    <span>Gasto en canastas</span>
+    <span class="grande">{{ soles(costoTotal()) }}</span>
+    <span class="linea"><span>Entregadas</span><span>{{ entregadas() }} de {{ lista().length }}</span></span>
+    <span class="barra-h barra-h--blanca"><div [style.width.%]="lista().length ? (entregadas() / lista().length) * 100 : 0"></div></span>
+  </section>
+</div>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta">
+    <h2 class="auto">Quién recibe cuál</h2>
+    @if (aviso()) { <span class="muted" role="status">{{ aviso() }}</span> }
+  </div>
+  <div class="filtros">
+    @for (f of filtros(); track f.id) { <button type="button" class="filtro" [class.on]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.txt }}</button> }
+  </div>
+  @for (x of visibles(); track x.c.id) {
+    <div class="cli">
+      <app-avatar [nombre]="x.c.nombre" [color]="x.c.color" [tam]="36" />
+      <span class="cli__txt"><strong>{{ x.c.nombre }}</strong><small class="muted">{{ soles(x.total) }} en el año{{ x.aMano ? ' · cambiada a mano' : '' }}</small></span>
+      <button type="button" class="chip chip--boton" [class.chip--arena]="x.tipo === 'normal'" [disabled]="guardando()" (click)="cambiarTipo(x)">{{ x.tipo === 'grande' ? 'Grande' : 'Normal' }} ⇄</button>
+      <button type="button" class="btn btn--chico" [class.btn--borde]="!x.entregada" [disabled]="guardando()" (click)="entregar(x)">{{ x.entregada ? '✓ Entregada' : 'Entregar' }}</button>
+    </div>
+  } @empty { <p class="vacio">No hay clientes en esta lista.</p> }
+</section>

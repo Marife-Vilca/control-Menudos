@@ -1,0 +1,53 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Deudas de clientes</h1><span class="sub">Lo que debe cada uno, día por día.</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+
+<section class="kpi-grid">
+  <div class="kpi kpi--rol"><span class="kpi__label">Por cobrar</span><span class="kpi__valor">{{ soles(total()) }}</span><span class="kpi__sub">{{ lista().length }} cliente{{ lista().length === 1 ? '' : 's' }}</span></div>
+  <div class="kpi"><span class="kpi__label">Cobrado esta semana</span><span class="kpi__valor">{{ soles(cobrado()) }}</span></div>
+</section>
+
+<div class="dos">
+  <section class="col" aria-label="Clientes">
+    @for (x of lista(); track x.c!.id) {
+      <button type="button" class="lista-sel" [class.on]="x.c!.id === actual()?.c!.id" [attr.aria-pressed]="x.c!.id === actual()?.c!.id" (click)="sel.set(x.c!.id); pagando.set(false)">
+        <app-avatar [nombre]="x.c!.nombre" [color]="x.c!.color" [tam]="38" />
+        <span class="lista-sel__txt"><span class="lista-sel__nombre">{{ x.c!.nombre }}</span><span class="lista-sel__sub">{{ sub(x) }}</span></span>
+        <span class="lista-sel__monto">{{ soles(x.debe) }}</span>
+      </button>
+    } @empty { <p class="tarjeta vacio">✓ Nadie debe.</p> }
+  </section>
+
+  <aside class="lado">
+    @if (actual(); as a) {
+      <section #hoja class="tarjeta hoja">
+        <span class="con-avatar"><app-avatar [nombre]="a.c!.nombre" [color]="a.c!.color" [tam]="40" /><strong class="hoja__nombre">{{ a.c!.nombre }}</strong></span>
+        <div class="hoja__tabla">
+          <span class="hoja__th">DÍA</span><span class="hoja__th">DÓNDE</span><span class="hoja__th der">MONTO</span>
+          @for (s of a.ss; track s.venta_id) {
+            <span>{{ diaCorto(s.fecha) }}</span><span class="muted">{{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span><strong class="der">{{ soles(s.debe) }}</strong>
+          }
+        </div>
+        <div class="total-rol"><span>Debe</span><span>{{ soles(a.debe) }}</span></div>
+      </section>
+      <div class="metodos">
+        <button type="button" class="on" (click)="abrirPago()">Anotar pago</button>
+        <button type="button" (click)="imagen()">Cuenta en imagen</button>
+      </div>
+      @if (pagando()) {
+        <section class="tarjeta">
+          <div class="ln__campos"><span>Pagó S/</span><input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="monto()" (input)="monto.set(val($event))" /></div>
+          <div class="metodos">
+            <button type="button" [class.on]="metodo() === 'yape'" (click)="metodo.set('yape')">Yape</button>
+            <button type="button" [class.on]="metodo() === 'efectivo'" (click)="metodo.set('efectivo')">Efectivo</button>
+          </div>
+          <span class="sub sub--chico">Se descuenta primero de los días más antiguos.</span>
+          <button type="button" class="btn btn--ancho" (click)="pagar()">Guardar pago</button>
+        </section>
+      }
+    }
+  </aside>
+</div>

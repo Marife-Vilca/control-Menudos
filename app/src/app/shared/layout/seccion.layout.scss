@@ -1,0 +1,111 @@
+:host {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-wrap: wrap;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: #1B1F33;
+}
+
+.logo {
+  width: 40px; height: 40px; border-radius: 14px; background: var(--c); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none;
+  &.logo--chico { width: 36px; height: 36px; border-radius: 12px; font-size: 13px; }
+}
+
+// La pantalla de cada ruta ocupa todo el espacio que deja el menú.
+:host ::ng-deep router-outlet + * { flex: 1 1 0; min-width: 0; max-width: 1600px; margin-inline: auto; }
+
+// ---- Computadora
+.dsk-nav {
+  flex: 0 0 240px;
+  width: 240px;
+  position: sticky; top: 0; align-self: flex-start; min-height: 100vh; min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.marca {
+  display: flex; align-items: center; gap: 10px; padding: 0 10px 18px;
+  > div { display: flex; flex-direction: column; }
+  &__nombre { font-weight: 800; font-size: 15px; }
+  &__rol { font-size: 12px; font-weight: 700; color: var(--cd); }
+}
+.nav-item {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 14px;
+  color: #3D4460; font-weight: 600; font-size: 14px; text-decoration: none;
+  &:hover { background: rgba(255, 255, 255, 0.7); color: #3D4460; }
+  &.activo { background: var(--c); color: #FFFFFF; font-weight: 700; }
+  &--volver { color: var(--cd); font-weight: 700; }
+}
+.insignia {
+  margin-left: auto; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  background: #F8E7C8; color: #6B5430; font-size: 12px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  &--chica { min-width: 20px; height: 20px; font-size: 11px; }
+}
+.salir {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; margin-top: auto;
+  border-radius: 14px; font-size: 14px; font-weight: 700; color: #A12F63;
+  border: 1.5px solid #F2C9D6; background: #FFFFFF; cursor: pointer; font-family: inherit; text-align: left;
+  &--grande {
+    min-height: 52px; border-radius: 16px; background: #FDF4F6; font-size: 15px; font-weight: 800;
+    justify-content: center; gap: 10px; margin-top: 0;
+  }
+}
+
+// ---- Celular
+.mb-bar {
+  display: none;
+  flex: 1 1 100%;
+  position: sticky; top: 0; z-index: 5;
+  align-items: center; gap: 10px; padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  &__txt { display: flex; flex-direction: column; margin-right: auto; }
+  &__titulo { font-weight: 800; font-size: 15px; }
+  &__rol { font-size: 11px; font-weight: 700; color: var(--cd); }
+  &__menu {
+    min-height: 42px; padding: 0 16px; border-radius: 999px; background: var(--cs); color: var(--cd);
+    font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
+  }
+}
+.mb-sheet {
+  position: fixed; inset: 0; z-index: 20; background: rgba(27, 31, 51, 0.45);
+  display: flex; align-items: flex-end; justify-content: center;
+  nav {
+    width: 100%; max-width: 520px; max-height: 88%; overflow-y: auto; box-sizing: border-box;
+    background: #FFFFFF; border-radius: 28px 28px 0 0; padding: 10px 18px 28px;
+    display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(27, 31, 51, 0.25);
+  }
+  &__asa { align-self: center; width: 44px; height: 5px; border-radius: 999px; background: #D6DBE8; }
+  &__cab {
+    display: flex; align-items: flex-start; gap: 12px;
+    > div { display: flex; flex-direction: column; gap: 2px; margin-right: auto; }
+  }
+  &__titulo { font-size: 24px; font-weight: 800; }
+  &__sub { font-size: 13px; color: #5B6178; }
+  &__cerrar {
+    width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    color: #1B1F33; border: 0; background: none; cursor: pointer;
+  }
+  &__grupo { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #5B6178; padding: 4px 4px 0; }
+}
+.mosaicos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mosaico {
+  display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px; box-sizing: border-box;
+  border-radius: 16px; font-size: 14px; font-weight: 600; line-height: 1.2; color: #1B1F33;
+  background: var(--ct); border: 1.5px solid var(--ct); text-decoration: none;
+  &.activo { background: var(--cta); border-color: var(--ctb); }
+  &__icono { color: var(--cd); display: flex; flex: none; }
+}
+
+@media (max-width: 720px) {
+  :host { align-content: flex-start; }
+  .dsk-nav { display: none; }
+  .mb-bar { display: flex; }
+  :host ::ng-deep router-outlet + * { flex: 1 1 100%; }
+}

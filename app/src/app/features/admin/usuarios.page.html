@@ -1,0 +1,98 @@
+<div class="pagina" role="main">
+  <header class="top">
+    <h1>Usuarios</h1>
+    <button type="button" class="primario" (click)="abrirNuevo()">+ Nuevo usuario</button>
+  </header>
+
+  @if (mensaje(); as m) {
+    <p class="aviso" [class.aviso--error]="m.tipo === 'error'" role="status">{{ m.texto }}</p>
+  }
+
+  @if (mostrarNuevo()) {
+    <form class="tarjeta nuevo" (ngSubmit)="crear()">
+      <h2>Nuevo usuario</h2>
+      <div class="campos">
+        <label>
+          <span>Nombre</span>
+          <input name="nombre" [(ngModel)]="nuevo.nombre" placeholder="Rosa Mamani" />
+        </label>
+        <label>
+          <span>Usuario</span>
+          <input name="usuario" [ngModel]="nuevo.usuario" (ngModelChange)="nuevo.usuario = limpiarUsuario($event)" autocapitalize="none" spellcheck="false" placeholder="rosa" aria-describedby="regla-usuario" />
+          <small id="regla-usuario" class="regla" [class.regla--mal]="nuevo.usuario.length > 0 && !usuarioValido()">En minúsculas, de 3 a 30 letras o números, sin espacios. Puede llevar punto o guion bajo.</small>
+        </label>
+        <label>
+          <span>Contraseña</span>
+          <input name="clave" [(ngModel)]="nuevo.clave" type="text" autocomplete="new-password" placeholder="Mínimo 6" />
+        </label>
+        <label>
+          <span>Rol</span>
+          <select name="rol" [(ngModel)]="nuevo.rol">
+            @for (r of roles; track r.id) {
+              <option [value]="r.id">{{ r.nombre }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="acciones">
+        <button type="button" class="secundario" (click)="mostrarNuevo.set(false)">Cancelar</button>
+        <button type="submit" class="primario" [disabled]="ocupado() === 'nuevo'">
+          {{ ocupado() === 'nuevo' ? 'Creando…' : 'Crear usuario' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else {
+    <ul class="lista">
+      @for (p of lista(); track p.user_id) {
+        <li class="tarjeta fila" [class.inactivo]="!p.activo">
+          <div class="quien">
+            <strong>{{ p.nombre }} @if (p.user_id === miId()) { <em>(tú)</em> }</strong>
+            <small>{{ p.usuario ?? 'entra con su correo' }}</small>
+          </div>
+
+          <span class="chip" [style.--c]="infoRol(p.rol).color">{{ infoRol(p.rol).nombre }}</span>
+          <span class="estado" [class.estado--off]="!p.activo">{{ p.activo ? 'Activo' : 'Desactivado' }}</span>
+
+          @if (p.user_id !== miId()) {
+            <div class="acciones">
+              <select
+                [ngModel]="p.rol"
+                (ngModelChange)="cambiarRol(p, $event)"
+                [disabled]="ocupado() === p.user_id"
+                aria-label="Cambiar rol"
+              >
+                @for (r of roles; track r.id) {
+                  <option [value]="r.id">{{ r.nombre }}</option>
+                }
+              </select>
+              <button type="button" class="secundario" (click)="abrirClave(p)" [disabled]="ocupado() === p.user_id">
+                Contraseña
+              </button>
+              <button
+                type="button"
+                [class]="p.activo ? 'peligro' : 'secundario'"
+                (click)="alternarActivo(p)"
+                [disabled]="ocupado() === p.user_id"
+              >
+                {{ p.activo ? 'Desactivar' : 'Activar' }}
+              </button>
+            </div>
+          }
+
+          @if (claveDe() === p.user_id) {
+            <form class="clave" (ngSubmit)="guardarClave(p)">
+              <input name="nuevaClave" [(ngModel)]="nuevaClave" type="text" autocomplete="new-password" placeholder="Nueva contraseña (mínimo 6)" />
+              <button type="submit" class="primario" [disabled]="ocupado() === p.user_id">Guardar</button>
+            </form>
+          }
+        </li>
+      } @empty {
+        <li class="vacio">Todavía no hay usuarios.</li>
+      }
+    </ul>
+  }
+</div>

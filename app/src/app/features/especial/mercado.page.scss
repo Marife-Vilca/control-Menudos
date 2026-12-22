@@ -1,0 +1,5 @@
+.h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.fila--wrap { flex-wrap: wrap; }
+.acciones { display: flex; gap: 8px; }
+.cajas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.caja { gap: 10px; &__cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } }

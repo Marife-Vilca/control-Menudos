@@ -1,0 +1,47 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Caja</h1><span class="sub">{{ fechaTxt }} · se empieza con sencillo</span></div>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+
+<div class="dos">
+  <div class="col">
+    <section class="tarjeta">
+      <div class="fila-paso"><span class="paso">1</span><h2 class="paso__titulo">¿Con cuánto sencillo empiezas?</h2></div>
+      @if (editarInicio()) {
+        <div class="grande-input"><span>S/</span><input inputmode="decimal" aria-label="Sencillo inicial" [value]="inicio()" (input)="inicio.set(val($event))" /></div>
+        <button type="button" class="btn" (click)="guardarInicio()">Guardar</button>
+        @if (anterior(); as a) {
+          @if (a.sencillo_manana) { <span class="sub sub--chico">El {{ diaCorto(a.fecha) }} dejaste <b>{{ soles(a.sencillo_manana) }}</b>.</span> }
+        }
+      } @else {
+        <div class="guardado">
+          <span class="guardado__check" aria-hidden="true">✓</span>
+          <span class="guardado__txt"><strong>{{ soles(sencillo()) }}</strong><small>Guardado</small></span>
+          <button type="button" class="btn btn--chico btn--borde" (click)="editarInicio.set(true)">Cambiar</button>
+        </div>
+      }
+    </section>
+
+    <section class="tarjeta">
+      <div class="fila-paso"><span class="paso">2</span><h2 class="paso__titulo">Entró y salió</h2><a routerLink="/mercado/gastos" class="enlace">Gastos de hoy →</a></div>
+      <div class="fila"><span class="fila__txt">Sencillo inicial</span><strong>{{ soles(sencillo()) }}</strong></div>
+      @for (m of movs(); track m.txt) {
+        <div class="fila"><span class="fila__txt">{{ m.txt }}</span><strong [class.rojo]="m.monto < 0">{{ firma(m.monto) }}</strong></div>
+      }
+      <div class="total-rol"><span>Debería haber</span><span>{{ soles(deberia()) }}</span></div>
+    </section>
+  </div>
+
+  <aside class="lado tarjeta">
+    <div class="fila-paso"><span class="paso">3</span><h2 class="paso__titulo">Cuenta la plata</h2></div>
+    <div class="grande-input"><span>S/</span><input inputmode="decimal" aria-label="Plata contada" [value]="contado()" (input)="contado.set(val($event))" /></div>
+    <div class="resultado" [class.resultado--mal]="contado() !== '' && diferencia() < -0.004">{{ resTxt() }}</div>
+    <div class="fila-paso"><span class="paso">4</span><h2 class="paso__titulo">Sencillo para el próximo día</h2></div>
+    <div class="grande-input"><span>S/</span><input inputmode="decimal" aria-label="Sencillo para el próximo día" [value]="deja()" (input)="deja.set(val($event))" /></div>
+    <div class="linea"><span class="muted">Se lleva a casa</span><strong class="grande">{{ soles(llevaCasa()) }}</strong></div>
+    <button type="button" class="btn btn--sombra btn--ancho" (click)="cerrar()">Cerrar el día</button>
+    @if (caja()?.recibido_por_especial) { <span class="aviso-rol">✓ Especial ya lo recibió.</span> }
+  </aside>
+</div>
