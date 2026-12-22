@@ -13,6 +13,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 9. `0009_mercado.sql`: Mercado edita productos y precios, clientes con forma de pago y pasaje, compras con líneas, pagos a proveedores, atajos y costo del camal.
 10. `0010_especial.sql`: pago parcial de órdenes, Yapes que se crean solos y revisión de pagos a proveedores del mercado.
 11. `0011_admin.sql`: Movimientos también guarda lo que se crea (no solo cambios y borrados).
+12. `0012_funcion_usuarios.sql`: permiso para que la función admin-usuarios pueda leer los perfiles.
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.

@@ -26,6 +26,14 @@ export class UsuariosPage implements OnInit {
   readonly miId = computed(() => this.auth.perfil()?.user_id);
 
   nuevo = { nombre: '', usuario: '', clave: '', rol: 'mercado' as Rol };
+
+  /** El usuario se escribe siempre en minúsculas y sin espacios. */
+  limpiarUsuario(v: string): string {
+    return v.toLowerCase().replace(/\s+/g, '');
+  }
+  usuarioValido(): boolean {
+    return PATRON_USUARIO.test(this.nuevo.usuario);
+  }
   nuevaClave = '';
 
   async ngOnInit(): Promise<void> {

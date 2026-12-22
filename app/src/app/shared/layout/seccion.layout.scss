@@ -14,7 +14,7 @@
 }
 
 // La pantalla de cada ruta ocupa todo el espacio que deja el menú.
-:host ::ng-deep router-outlet + * { flex: 1 1 0; min-width: 0; }
+:host ::ng-deep router-outlet + * { flex: 1 1 0; min-width: 0; max-width: 1600px; margin-inline: auto; }
 
 // ---- Computadora
 .dsk-nav {

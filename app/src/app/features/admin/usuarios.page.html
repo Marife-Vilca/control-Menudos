@@ -18,7 +18,8 @@
         </label>
         <label>
           <span>Usuario</span>
-          <input name="usuario" [(ngModel)]="nuevo.usuario" autocapitalize="none" spellcheck="false" placeholder="rosa" />
+          <input name="usuario" [ngModel]="nuevo.usuario" (ngModelChange)="nuevo.usuario = limpiarUsuario($event)" autocapitalize="none" spellcheck="false" placeholder="rosa" aria-describedby="regla-usuario" />
+          <small id="regla-usuario" class="regla" [class.regla--mal]="nuevo.usuario.length > 0 && !usuarioValido()">En minúsculas, de 3 a 30 letras o números, sin espacios. Puede llevar punto o guion bajo.</small>
         </label>
         <label>
           <span>Contraseña</span>
