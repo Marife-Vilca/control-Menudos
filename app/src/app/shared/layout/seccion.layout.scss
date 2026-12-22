@@ -13,10 +13,14 @@
   &.logo--chico { width: 36px; height: 36px; border-radius: 12px; font-size: 13px; }
 }
 
+// La pantalla de cada ruta ocupa todo el espacio que deja el menú.
+:host ::ng-deep router-outlet + * { flex: 1 1 0; min-width: 0; }
+
 // ---- Computadora
 .dsk-nav {
-  flex: 1 1 220px;
-  max-width: 100%;
+  flex: 0 0 240px;
+  width: 240px;
+  position: sticky; top: 0; align-self: flex-start; min-height: 100vh; min-height: 100dvh;
   box-sizing: border-box;
   padding: 28px 18px;
   display: flex;
@@ -103,4 +107,5 @@
   :host { align-content: flex-start; }
   .dsk-nav { display: none; }
   .mb-bar { display: flex; }
+  :host ::ng-deep router-outlet + * { flex: 1 1 100%; }
 }
