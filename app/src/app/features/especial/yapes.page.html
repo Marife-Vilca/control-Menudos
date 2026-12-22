@@ -32,6 +32,13 @@
         <span class="sub sub--chico">{{ paga(y) }}</span>
       </div>
       @if (!y.confirmado) {
+        @if (llegada(y); as n) {
+          <span class="llego">📲 Llegó al Yape · {{ horaDe(n) }} · {{ n.nombre_yape }}</span>
+        } @else {
+          <span class="no-llego">Todavía no llega al celular</span>
+        }
+      }
+      @if (!y.confirmado) {
         @if (falta(y) > 0.004) {
           <span class="aviso-arena">Faltan {{ soles(falta(y)) }} para cerrar la venta.</span>
           <div class="metodos">
@@ -47,6 +54,25 @@
     </article>
   } @empty { <p class="tarjeta vacio">No hay Yapes por confirmar.</p> }
 </div>
+
+@if (sueltas().length) {
+  <div class="fila-tarjeta"><h2 class="h2">Llegaron al celular sin venta</h2><span class="sub sub--chico">No encontré una venta con ese nombre y monto. Dime de quién es.</span></div>
+  <section class="tarjeta">
+    @for (n of sueltas(); track n.id) {
+      <div class="fila suelta">
+        <span class="fila__txt"><strong>{{ n.nombre_yape }}</strong><br /><small class="muted">{{ diaDe(n) }} · {{ horaDe(n) }}{{ n.cliente_id ? ' · es de ' + (cliente(n.cliente_id)?.nombre ?? '') + ', pero no hay venta con ese monto' : '' }}</small></span>
+        <strong>{{ soles(n.monto) }}</strong>
+        @if (!n.cliente_id) {
+          <select class="ln-in" [attr.aria-label]="'¿De quién es el Yape de ' + n.nombre_yape + '?'" (change)="esDe(n, $any($event.target).value)">
+            <option value="">Es de…</option>
+            @for (c of clientes(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+          </select>
+        }
+        <button type="button" class="btn btn--borde btn--chico" (click)="ignorar(n)">No es de un cliente</button>
+      </div>
+    }
+  </section>
+}
 
 <div class="fila-tarjeta"><h2 class="h2">Ventas del camal</h2><span class="sub sub--chico">Las manda el Camal. Pueden pagar por partes: anota lo que llegó.</span></div>
 @if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }

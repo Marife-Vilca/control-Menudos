@@ -15,6 +15,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 11. `0011_admin.sql`: Movimientos también guarda lo que se crea (no solo cambios y borrados).
 12. `0012_funcion_usuarios.sql`: permiso para que la función admin-usuarios pueda leer los perfiles.
 13. `0013_cobros_camal.sql`: los clientes del camal pueden pagar por partes; Especial anota lo que llega y el resto queda como deuda.
+14. `0014_yape_notificaciones.sql`: los Yapes que manda la app Android del celular de Especial; se unen solos con su cliente y su venta.
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.
