@@ -40,7 +40,7 @@
       <div class="total-rol"><span>= Se llevó a casa</span><span>{{ soles(c.se_llevo_a_casa ?? 0) }}</span></div>
       <div class="metodos">
         <button type="button" (click)="alternar(c.id)">{{ abiertos().has(c.id) ? 'Ver menos' : 'Ver detalle' }}</button>
-        @if (!c.recibido_por_especial) { <button type="button" class="on" (click)="recibir(c)">✓ Recibí la plata</button> }
+        @if (!c.recibido_por_especial) { <button type="button" class="on" (click)="recibir(c)">✓ Recibí {{ soles(c.se_llevo_a_casa ?? 0) }}</button> }
         @else { <span class="chip chip--grande">✓ Recibido</span> }
       </div>
     </article>

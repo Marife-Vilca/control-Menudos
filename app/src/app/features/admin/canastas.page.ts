@@ -38,6 +38,25 @@ export class CanastasPage implements OnInit {
       return { c, total, tipo, aMano: !!g?.cambiada_a_mano, entregada: !!g?.entregada, id: g?.id };
     }).sort((a, b) => b.total - a.total);
   });
+  /**
+   * Monto sugerido para la canasta grande: que la reciba más o menos
+   * la cuarta parte de los clientes que más compraron en el año.
+   * Se redondea hacia abajo a S/ 500 para que esos clientes sí entren.
+   */
+  readonly sugerido = computed(() => {
+    const totales = this.lista().map((x) => x.total).filter((t) => t > 0).sort((a, b) => b - a);
+    if (totales.length < 2) return null;
+    const corte = totales[Math.max(0, Math.ceil(totales.length * 0.25) - 1)];
+    const monto = Math.max(500, Math.floor(corte / 500) * 500);
+    const reciben = totales.filter((t) => t >= monto).length;
+    return { monto, reciben, de: totales.length };
+  });
+
+  usarSugerido(): void {
+    const s = this.sugerido();
+    if (s) this.cambiarConfig('tope_grande', String(s.monto));
+  }
+
   readonly nG = computed(() => this.lista().filter((x) => x.tipo === 'grande').length);
   readonly nN = computed(() => this.lista().filter((x) => x.tipo === 'normal').length);
   readonly costoTotal = computed(() => this.nG() * this.config().costo_grande + this.nN() * this.config().costo_normal);

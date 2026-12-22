@@ -48,14 +48,23 @@
   } @empty { <p class="tarjeta vacio">No hay Yapes por confirmar.</p> }
 </div>
 
-<div class="fila-tarjeta"><h2 class="h2">Ventas del camal</h2><span class="sub sub--chico">Las manda el Camal. Van directo al Yape.</span></div>
+<div class="fila-tarjeta"><h2 class="h2">Ventas del camal</h2><span class="sub sub--chico">Las manda el Camal. Pueden pagar por partes: anota lo que llegó.</span></div>
+@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
 <section class="tarjeta">
   @for (c of camal(); track c.id) {
     <div class="fila">
       <app-avatar [nombre]="cliente(c.cliente_id)?.nombre ?? ''" [color]="cliente(c.cliente_id)?.color ?? null" [tam]="34" />
       <span class="fila__txt"><strong>{{ cliente(c.cliente_id)?.nombre ?? 'Cliente' }}</strong><br /><small class="muted">{{ diaCorto(c.fecha) }}</small></span>
-      <strong>{{ soles(c.total) }}</strong>
-      @if (!c.cobrado) { <button type="button" class="btn btn--chico" (click)="llego(c.id)">✓ Llegó</button> } @else { <span class="chip">✓ Cobrado</span> }
+      <span class="cobro__monto"><strong>{{ soles(c.total) }}</strong>@if (!c.cobrado && debeCamal(c.id) < c.total - 0.004) { <small class="muted">debe {{ soles(debeCamal(c.id)) }}</small> }</span>
+      @if (!c.cobrado) {
+        <span class="cobro">
+          <span class="cobro__in"><span>S/</span><input class="ln-in" inputmode="decimal" [attr.aria-label]="'Cuánto llegó de ' + (cliente(c.cliente_id)?.nombre ?? 'el cliente')" [value]="montoCamal(c.id)" (input)="escribir(c.id, $event)" /></span>
+          <button type="button" class="btn btn--chico" [disabled]="cobrando() === c.id" (click)="llego(c.id)">{{ cobrando() === c.id ? 'Guardando…' : '✓ Llegó' }}</button>
+        </span>
+      } @else { <span class="chip">✓ Cobrado</span> }
     </div>
+    @if (pagosCamal(c.id).length) {
+      <div class="historial">@for (p of pagosCamal(c.id); track $index) { <span>{{ diaCorto(p.fecha) }} · {{ soles(p.monto) }}</span> }</div>
+    }
   } @empty { <p class="vacio">No hay ventas del camal por cobrar.</p> }
 </section>

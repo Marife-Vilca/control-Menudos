@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { diaCorto, hoyISO, sumarDias } from '../../shared/fechas';
-import { soles } from '../../shared/numeros';
+import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
 import { EspecialService, Yape } from './especial.service';
 
@@ -23,11 +23,16 @@ export class YapesPage implements OnInit {
   readonly camal = signal<{ id: number; fecha: string; cliente_id: number | null; total: number; cobrado: boolean }[]>([]);
   readonly asignado = signal<Record<number, number>>({});
   readonly error = signal<string | null>(null);
+  readonly aviso = signal<string | null>(null);
+  readonly pagos = signal<{ venta_id: number; fecha: string; monto: number }[]>([]);
+  readonly montos = signal<Record<number, string>>({});
+  readonly cobrando = signal<number | null>(null);
+  readonly plano = plano;
   readonly soles = soles;
   readonly diaCorto = diaCorto;
 
   readonly pend = computed(() => this.yapes().filter((y) => !y.confirmado));
-  readonly kPend = computed(() => this.pend().reduce((a, y) => a + y.monto, 0) + this.camal().filter((c) => !c.cobrado).reduce((a, c) => a + c.total, 0));
+  readonly kPend = computed(() => this.pend().reduce((a, y) => a + y.monto, 0) + this.camal().filter((c) => !c.cobrado).reduce((a, c) => a + this.debeCamal(c.id), 0));
   readonly kOk = computed(() => this.yapes().filter((y) => y.confirmado && y.fecha === this.hoy).reduce((a, y) => a + y.monto, 0));
 
   cliente(id: number | null): ClienteM | undefined { return this.clientes().find((c) => c.id === id); }
@@ -51,8 +56,24 @@ export class YapesPage implements OnInit {
     } catch (e) { this.mostrar(e); }
   }
 
+  /** Lo que todavía debe cada venta del camal (lo que llegó se resta). */
+  debeCamal(id: number): number { return this.saldos().find((s) => s.venta_id === id)?.debe ?? 0; }
+  pagosCamal(id: number) { return this.pagos().filter((p) => p.venta_id === id); }
+  montoCamal(id: number): string { return this.montos()[id] ?? plano(this.debeCamal(id)); }
+  escribir(id: number, e: Event): void { this.montos.set({ ...this.montos(), [id]: (e.target as HTMLInputElement).value }); }
+
   async llego(id: number): Promise<void> {
-    try { await this.api.marcarCobrado(id); await this.cargar(); } catch (e) { this.mostrar(e); }
+    const monto = leerNumero(this.montoCamal(id));
+    if (monto === null || monto <= 0) return this.error.set('Escribe cuánto llegó.');
+    this.error.set(null);
+    this.cobrando.set(id);
+    try {
+      const queda = await this.api.cobrarCamal(id, monto);
+      const { [id]: _, ...resto } = this.montos();
+      this.montos.set(resto);
+      this.aviso.set(queda > 0.004 ? `Anotado ${soles(monto)}. Queda debiendo ${soles(queda)}.` : `Anotado ${soles(monto)}. Ya pagó todo ✓`);
+      await this.cargar();
+    } catch (e) { this.mostrar(e); } finally { this.cobrando.set(null); }
   }
 
   async ngOnInit(): Promise<void> { await this.cargar(); }
@@ -62,6 +83,7 @@ export class YapesPage implements OnInit {
       const desde = sumarDias(this.hoy, -7);
       const [y, c, s, v] = await Promise.all([this.api.yapes(desde), this.mercado.clientes(), this.mercado.saldos(), this.api.ventasCamalPorCobrar(desde)]);
       this.yapes.set(y); this.clientes.set(c); this.saldos.set(s); this.camal.set(v);
+      this.pagos.set(await this.api.pagosDeVentas(v.map((x) => x.id)));
     } catch (e) { this.mostrar(e); }
   }
   private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
