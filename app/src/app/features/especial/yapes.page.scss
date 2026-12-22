@@ -8,3 +8,8 @@
   &__monto { font-size: 22px; font-weight: 800; }
   &__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; .sub { flex-basis: 100%; } }
 }
+.cobro { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+  &__in { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; .ln-in { width: 96px; } }
+  &__monto { display: flex; flex-direction: column; align-items: flex-end; } }
+.historial { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px 44px; font-size: 12px; color: #5B6178;
+  span { padding: 3px 10px; border-radius: 999px; background: #EEF1F8; } }

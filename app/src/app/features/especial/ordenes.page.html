@@ -39,7 +39,6 @@
           <div class="ln__campos"><span>Pagaste</span><span>S/</span>
             <input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pago() === '' ? plano(actual()!.total) : pago()" (input)="pago.set(val($event))" /></div>
           @if (falta() > 0.004) { <span class="aviso-arena">Faltan {{ soles(falta()) }}. Pasa como anterior en la orden de la próxima semana.</span> }
-          <button type="button" class="btn btn--borde btn--ancho" disabled title="Muy pronto">📷 Foto de la constancia</button>
           <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="pagar()">{{ guardando() ? 'Guardando…' : '✓ Pagado' }}</button>
         </section>
       }

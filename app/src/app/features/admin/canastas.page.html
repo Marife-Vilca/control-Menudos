@@ -8,6 +8,13 @@
   <section class="tarjeta">
     <div class="fila-tarjeta"><span class="emoji" aria-hidden="true">🧺</span><h2 class="auto">Canasta grande</h2><span class="chip chip--grande">{{ nG() }}</span></div>
     <label class="frase">Para quien compró desde S/ <input class="num-in" inputmode="decimal" [value]="plano(config().tope_grande)" (change)="cambiarConfig('tope_grande', $any($event.target).value)" /> en el año</label>
+    @if (sugerido(); as s) {
+      <div class="sugerido">
+        <span><strong>Sugerido: {{ soles(s.monto) }}</strong><br /><small class="muted">Así reciben canasta grande {{ s.reciben }} de {{ s.de }} clientes: los que más compraron este año.</small></span>
+        @if (s.monto !== config().tope_grande) { <button type="button" class="btn btn--borde btn--chico" [disabled]="guardando()" (click)="usarSugerido()">Usar sugerido</button> }
+        @else { <span class="chip">✓ Usando el sugerido</span> }
+      </div>
+    }
     <label class="frase">Cuesta S/ <input class="num-in" inputmode="decimal" [value]="plano(config().costo_grande)" (change)="cambiarConfig('costo_grande', $any($event.target).value)" /> cada una</label>
   </section>
   <section class="tarjeta">

@@ -100,7 +100,7 @@ export class EspecialInicioPage implements OnInit {
         this.mercado.costoCamal(this.mesAnt, finAnt), this.mercado.compras(sumarDias(this.hoy, -14), this.hoy),
         this.mercado.pagosProveedores(sumarDias(this.hoy, -14), this.hoy), this.api.cajas(sumarDias(this.hoy, -14)),
       ]);
-      this.ordenes.set(o); this.yapes.set(y); this.camalPorCobrar.set(vc.filter((x) => !x.cobrado).reduce((a, x) => a + x.total, 0));
+      this.ordenes.set(o); this.yapes.set(y); this.camalPorCobrar.set(vc.filter((x) => !x.cobrado).reduce((a, x) => a + (s.find((z) => z.venta_id === x.id)?.debe ?? 0), 0));
       this.saldos.set(s); this.ventas.set(v); this.gastos.set(g); this.jornadas.set(j); this.gastosCamal.set(gc);
       this.costo.set({ semana: cs, mes: cm, mesAnt: ca });
       this.porRevisar.set(co.filter((c) => c.pagado > 0 && !(c as { revision?: string }).revision).length + pp.filter((p) => !(p as { revision?: string }).revision).length);

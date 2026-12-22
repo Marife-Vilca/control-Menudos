@@ -48,6 +48,17 @@ export class EspecialService {
   async marcarCobrado(id: number): Promise<void> {
     this.ok(await this.sb.from('ventas').update({ cobrado: true }).eq('id', id), 'marcar cobrado');
   }
+  /** Anota una parte (o todo) de lo que pagó un cliente del camal. Devuelve lo que queda debiendo. */
+  async cobrarCamal(ventaId: number, monto: number): Promise<number> {
+    const r = await this.sb.rpc('cobrar_venta_camal', { p_venta: ventaId, p_monto: monto });
+    if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Falta correr la migración 0013_cobros_camal.sql en Supabase.' : r.error.message);
+    return Number(r.data);
+  }
+  async pagosDeVentas(ids: number[]): Promise<{ venta_id: number; fecha: string; monto: number }[]> {
+    if (!ids.length) return [];
+    const r = await this.sb.from('pagos_clientes').select('venta_id, fecha, monto, created_at').in('venta_id', ids).order('created_at');
+    return this.ok(r, 'cargar los pagos');
+  }
 
   async revisarCompra(id: number, revision: 'si_pago' | 'no_cuadra'): Promise<void> {
     this.ok(await this.sb.from('compras_mercado').update({ revision }).eq('id', id), 'guardar la revisión');
