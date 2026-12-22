@@ -67,6 +67,7 @@ export const routes: Routes = [
     { path: 'clientes', loadComponent: () => import('./features/admin/clientes.page').then((m) => m.AdminClientesPage) },
     { path: 'canastas', loadComponent: () => import('./features/admin/canastas.page').then((m) => m.CanastasPage) },
     { path: 'movimientos', loadComponent: () => import('./features/admin/movimientos.page').then((m) => m.MovimientosPage) },
+    { path: 'yapes', loadComponent: () => import('./features/admin/yapes.page').then((m) => m.AdminYapesPage) },
     { path: 'usuarios', loadComponent: () => import('./features/admin/usuarios.page').then((m) => m.UsuariosPage) },
   ]),
   { path: '**', redirectTo: 'login' },
