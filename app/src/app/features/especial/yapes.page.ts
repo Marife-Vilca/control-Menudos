@@ -3,7 +3,7 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { diaCorto, hoyISO, sumarDias } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
-import { EspecialService, Yape } from './especial.service';
+import { EspecialService, NotificacionYape, Yape } from './especial.service';
 
 @Component({
   selector: 'app-especial-yapes',
@@ -24,6 +24,9 @@ export class YapesPage implements OnInit {
   readonly asignado = signal<Record<number, number>>({});
   readonly error = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
+  readonly notifs = signal<NotificacionYape[]>([]);
+  /** Yapes del celular que no se pudieron unir con una venta. */
+  readonly sueltas = computed(() => this.notifs().filter((n) => n.estado === 'nueva'));
   readonly pagos = signal<{ venta_id: number; fecha: string; monto: number }[]>([]);
   readonly montos = signal<Record<number, string>>({});
   readonly cobrando = signal<number | null>(null);
@@ -44,6 +47,24 @@ export class YapesPage implements OnInit {
     const s = this.saldos().find((x) => x.venta_id === y.venta_id);
     return s ? `venta del ${diaCorto(s.fecha)} · total ${soles(s.total)}` : 'venta pagada';
   }
+  /** La notificación del celular que confirma este Yape, si llegó. */
+  llegada(y: Yape): NotificacionYape | undefined { return this.notifs().find((n) => n.yape_id === y.id); }
+  horaDe(n: NotificacionYape): string { return new Date(n.recibido_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }); }
+  diaDe(n: NotificacionYape): string { return diaCorto(n.recibido_en.slice(0, 10)); }
+
+  async esDe(n: NotificacionYape, v: string): Promise<void> {
+    if (!v) return;
+    this.error.set(null);
+    try {
+      await this.api.asignarNotificacion(n.id, Number(v));
+      this.aviso.set(`Listo. La próxima vez reconozco a "${n.nombre_yape}" solo.`);
+      await this.cargar();
+    } catch (e) { this.mostrar(e); }
+  }
+  async ignorar(n: NotificacionYape): Promise<void> {
+    try { await this.api.ignorarNotificacion(n.id); await this.cargar(); } catch (e) { this.mostrar(e); }
+  }
+
   hora(y: Yape): string { return (y.hora ?? '').slice(0, 5); }
 
   asignar(y: Yape, v: string): void { this.asignado.set({ ...this.asignado(), [y.id]: Number(v) }); }
@@ -83,7 +104,8 @@ export class YapesPage implements OnInit {
       const desde = sumarDias(this.hoy, -7);
       const [y, c, s, v] = await Promise.all([this.api.yapes(desde), this.mercado.clientes(), this.mercado.saldos(), this.api.ventasCamalPorCobrar(desde)]);
       this.yapes.set(y); this.clientes.set(c); this.saldos.set(s); this.camal.set(v);
-      this.pagos.set(await this.api.pagosDeVentas(v.map((x) => x.id)));
+      const [p, n] = await Promise.all([this.api.pagosDeVentas(v.map((x) => x.id)), this.api.notificaciones(`${desde}T00:00:00`)]);
+      this.pagos.set(p); this.notifs.set(n);
     } catch (e) { this.mostrar(e); }
   }
   private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }

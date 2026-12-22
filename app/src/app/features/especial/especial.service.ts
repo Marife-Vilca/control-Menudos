@@ -8,6 +8,12 @@ export interface Yape {
   venta_id: number | null; confirmado: boolean; resultado: 'queda_debiendo' | 'redondeado' | null; created_at: string;
 }
 
+/** Un Yape que llegó al celular de Especial (lo manda la app Android). */
+export interface NotificacionYape {
+  id: number; nombre_yape: string; monto: number; recibido_en: string;
+  cliente_id: number | null; yape_id: number | null; estado: 'nueva' | 'unida' | 'ignorada';
+}
+
 @Injectable({ providedIn: 'root' })
 export class EspecialService {
   private readonly db = inject(SupabaseService);
@@ -53,6 +59,21 @@ export class EspecialService {
     const r = await this.sb.rpc('cobrar_venta_camal', { p_venta: ventaId, p_monto: monto });
     if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Falta correr la migración 0013_cobros_camal.sql en Supabase.' : r.error.message);
     return Number(r.data);
+  }
+  async notificaciones(desde: string): Promise<NotificacionYape[]> {
+    const r = await this.sb.from('yape_notificaciones').select('id, nombre_yape, monto, recibido_en, cliente_id, yape_id, estado')
+      .gte('recibido_en', desde).order('recibido_en', { ascending: false }).limit(200);
+    // Si todavía no se corrió la migración 0014, la pantalla sigue funcionando sin esto.
+    if (r.error) return [];
+    return this.ok(r, 'cargar los Yapes del celular');
+  }
+  /** Dice de quién es un Yape que llegó al celular; la app aprende ese nombre. */
+  async asignarNotificacion(id: number, clienteId: number): Promise<void> {
+    const r = await this.sb.rpc('asignar_notificacion', { p_id: id, p_cliente: clienteId });
+    if (r.error) throw new Error(r.error.message);
+  }
+  async ignorarNotificacion(id: number): Promise<void> {
+    this.ok(await this.sb.from('yape_notificaciones').update({ estado: 'ignorada' }).eq('id', id), 'guardar');
   }
   async pagosDeVentas(ids: number[]): Promise<{ venta_id: number; fecha: string; monto: number }[]> {
     if (!ids.length) return [];
