@@ -30,6 +30,15 @@
     @if (ticket(); as t) {
       <app-ticket-mano [nombre]="t.nombre" [color]="t.color" [fecha]="t.fecha" [numero]="t.numero" [grupos]="t.grupos" [totales]="t.totales" [estado]="t.estado" />
       <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar como imagen</button>
+      @if (actual()?.estado === 'pagada' && actual()?.constancia_url) {
+        <section class="tarjeta constancia">
+          @if (fotoPagada(); as u) {
+            <img [src]="u" alt="Constancia del pago" />
+            <span class="constancia__txt"><strong>Constancia</strong><small class="muted">Foto del pago</small></span>
+            <a class="btn btn--borde btn--chico" [href]="u" target="_blank" rel="noopener">Ver</a>
+          } @else { <span class="muted">Cargando la constancia…</span> }
+        </section>
+      }
       @if (actual()?.estado === 'enviada') {
         <section class="tarjeta">
           <span class="etiqueta">¿Cómo pagaste?</span>
@@ -39,7 +48,18 @@
           <div class="ln__campos"><span>Pagaste</span><span>S/</span>
             <input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pago() === '' ? plano(actual()!.total) : pago()" (input)="pago.set(val($event))" /></div>
           @if (falta() > 0.004) { <span class="aviso-arena">Faltan {{ soles(falta()) }}. Pasa como anterior en la orden de la próxima semana.</span> }
-          <button type="button" class="btn btn--borde btn--ancho" disabled title="Muy pronto">📷 Foto de la constancia</button>
+          @if (foto(); as f) {
+            <div class="constancia">
+              <img [src]="f.url" alt="Foto de la constancia" />
+              <span class="constancia__txt"><strong>Foto lista</strong><small class="muted">Se sube al tocar ✓ Pagado</small></span>
+              <button type="button" class="btn btn--borde btn--chico" (click)="quitarFoto()">Quitar</button>
+            </div>
+          } @else {
+            <label class="btn btn--borde btn--ancho subir" [class.subir--ocupado]="preparando()">
+              <input type="file" accept="image/*" capture="environment" (change)="elegirFoto($event)" [disabled]="preparando() || guardando()" />
+              {{ preparando() ? 'Preparando foto…' : '📷 Foto de la constancia (opcional)' }}
+            </label>
+          }
           <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="pagar()">{{ guardando() ? 'Guardando…' : '✓ Pagado' }}</button>
         </section>
       }

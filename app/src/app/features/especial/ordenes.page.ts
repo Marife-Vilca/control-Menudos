@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { comprimirFoto } from '../../shared/comprimir';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { TicketManoComponent, agrupar } from '../../shared/components/ticket-mano.component';
 import { ddmm, diaCorto, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
@@ -13,10 +14,10 @@ type Metodo = 'yape' | 'efectivo' | 'transferencia';
   selector: 'app-especial-ordenes',
   imports: [AvatarComponent, TicketManoComponent],
   templateUrl: './ordenes.page.html',
-  styleUrl: '../mercado/mercado.scss',
+  styleUrls: ['../mercado/mercado.scss', './ordenes.page.scss'],
   host: { class: 'pantalla', role: 'main' },
 })
-export class OrdenesPage implements OnInit {
+export class OrdenesPage implements OnInit, OnDestroy {
   private readonly api = inject(EspecialService);
   private readonly camal = inject(CamalService);
   private readonly ticketCmp = viewChild(TicketManoComponent);
@@ -34,6 +35,22 @@ export class OrdenesPage implements OnInit {
   readonly error = signal<string | null>(null);
   readonly ok = signal<string | null>(null);
   readonly guardando = signal(false);
+  /** Foto elegida para la orden que se va a pagar (opcional). */
+  readonly foto = signal<{ blob: Blob; url: string } | null>(null);
+  readonly preparando = signal(false);
+  /** Enlace temporal de la constancia de una orden ya pagada. */
+  readonly fotoPagada = signal<string | null>(null);
+
+  constructor() {
+    effect(() => {
+      const o = this.actual();
+      this.fotoPagada.set(null);
+      if (o?.estado === 'pagada' && o.constancia_url) {
+        const ruta = o.constancia_url;
+        this.api.verConstancia(ruta).then((u) => { if (this.actual()?.constancia_url === ruta) this.fotoPagada.set(u); }).catch(() => this.fotoPagada.set(null));
+      }
+    });
+  }
   readonly soles = soles;
   readonly plano = plano;
   readonly metodos: { m: Metodo; txt: string }[] = [{ m: 'yape', txt: 'Yape' }, { m: 'efectivo', txt: 'Efectivo' }, { m: 'transferencia', txt: 'Transferencia' }];
@@ -94,7 +111,30 @@ export class OrdenesPage implements OnInit {
     return `${tipo} · semana del ${ddmm(o.fecha)}${o.anterior > 0 ? ' + anterior' : ''}`;
   }
   val(e: Event): string { return (e.target as HTMLInputElement).value; }
-  elegir(o: OrdenPago): void { this.sel.set(o.id); this.pago.set(''); }
+  elegir(o: OrdenPago): void { this.sel.set(o.id); this.pago.set(''); this.quitarFoto(); }
+
+  async elegirFoto(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    this.preparando.set(true);
+    this.error.set(null);
+    try {
+      const blob = await comprimirFoto(archivo);
+      this.quitarFoto();
+      this.foto.set({ blob, url: URL.createObjectURL(blob) });
+    } catch (err) { this.error.set(err instanceof Error ? err.message : 'No se pudo usar esa foto.'); }
+    finally { this.preparando.set(false); }
+  }
+
+  quitarFoto(): void {
+    const f = this.foto();
+    if (f) URL.revokeObjectURL(f.url);
+    this.foto.set(null);
+  }
+
+  ngOnDestroy(): void { this.quitarFoto(); }
 
   async pagar(): Promise<void> {
     const o = this.actual();
@@ -102,7 +142,10 @@ export class OrdenesPage implements OnInit {
     this.guardando.set(true);
     this.error.set(null);
     try {
-      await this.api.pagarOrden(o.id, this.metodo(), Math.min(this.montoPago(), o.total));
+      const f = this.foto();
+      const ruta = f ? await this.api.subirConstancia(o.id, f.blob) : null;
+      await this.api.pagarOrden(o.id, this.metodo(), Math.min(this.montoPago(), o.total), ruta);
+      this.quitarFoto();
       this.ok.set(`${this.nombre(o)}: pagado ✓${this.falta() > 0 ? ` (quedan ${soles(this.falta())} para la próxima semana)` : ''}`);
       this.pago.set('');
       this.sel.set(null);

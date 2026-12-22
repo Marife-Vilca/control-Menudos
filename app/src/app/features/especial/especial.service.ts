@@ -26,8 +26,25 @@ export class EspecialService {
     const r = await this.sb.from('ordenes_pago').select('*').neq('estado', 'por_ordenar').order('fecha', { ascending: false }).order('created_at', { ascending: false });
     return this.ok(r, 'cargar las órdenes');
   }
-  async pagarOrden(id: number, metodo: 'yape' | 'efectivo' | 'transferencia', monto: number): Promise<void> {
-    this.ok(await this.sb.from('ordenes_pago').update({ estado: 'pagada', metodo, pagado_monto: monto }).eq('id', id), 'marcar como pagado');
+  async pagarOrden(id: number, metodo: 'yape' | 'efectivo' | 'transferencia', monto: number, constancia: string | null = null): Promise<void> {
+    const cambios: Record<string, unknown> = { estado: 'pagada', metodo, pagado_monto: monto };
+    if (constancia) cambios['constancia_url'] = constancia;
+    this.ok(await this.sb.from('ordenes_pago').update(cambios).eq('id', id), 'marcar como pagado');
+  }
+
+  /** Sube la foto (ya achicada) a la carpeta privada "constancias" y devuelve su ruta. */
+  async subirConstancia(ordenId: number, foto: Blob): Promise<string> {
+    const ruta = `orden-${ordenId}/${Date.now()}.jpg`;
+    const r = await this.sb.storage.from('constancias').upload(ruta, foto, { contentType: 'image/jpeg', upsert: false });
+    if (r.error) throw new Error(`No se pudo subir la foto.${/row-level security|not found|bucket/i.test(r.error.message) ? ' Revisa que se haya corrido la migración 0013.' : ' Prueba otra vez o paga sin foto.'}`);
+    return ruta;
+  }
+
+  /** Enlace temporal (1 hora) para ver una constancia; la carpeta es privada. */
+  async verConstancia(ruta: string): Promise<string> {
+    const r = await this.sb.storage.from('constancias').createSignedUrl(ruta, 3600);
+    if (r.error || !r.data) throw new Error('No se pudo abrir la foto.');
+    return r.data.signedUrl;
   }
 
   async yapes(desde: string): Promise<Yape[]> {
