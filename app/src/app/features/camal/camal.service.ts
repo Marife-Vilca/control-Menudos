@@ -80,7 +80,6 @@ export interface OrdenPago {
   estado: EstadoOrden;
   metodo: string | null;
   pagado_monto?: number | null;
-  constancia_url?: string | null;
   created_at?: string;
 }
 
