@@ -17,6 +17,7 @@ Las migraciones están en `migrations/` y se ejecutan en orden, una por una, en 
 13. `0013_cobros_camal.sql`: los clientes del camal pueden pagar por partes; Especial anota lo que llega y el resto queda como deuda.
 14. `0014_yape_notificaciones.sql`: los Yapes que manda la app Android del celular de Especial; se unen solos con su cliente y su venta.
 15. `0015_admin_asigna_yapes.sql`: Admin también puede decir de quién es un Yape del celular.
+16. `0016_mercados.sql`: la lista de mercados donde se entrega (agregar, editar, desactivar) y el mercado de cada cliente.
 
 Reglas:
 - Seguridad por rol (RLS): camal, mercado, especial y admin. El admin ve todo.

@@ -1,0 +1,54 @@
+<header class="cabecera">
+  <div class="cabecera__txt"><h1 class="titulo">Mercados</h1><span class="sub">Dónde se entrega a cada cliente</span></div>
+  <div class="segmentado" role="tablist" aria-label="Filtro">
+    <button type="button" role="tab" [class.on]="verActivos()" (click)="verActivos.set(true)">Activos ({{ activos().length }})</button>
+    <button type="button" role="tab" [class.on]="!verActivos()" (click)="verActivos.set(false)">Inactivos ({{ mercados().length - activos().length }})</button>
+  </div>
+  <button type="button" class="btn btn--sombra" [attr.aria-expanded]="nuevo()" (click)="nuevo.set(!nuevo())">+ Nuevo mercado</button>
+</header>
+
+@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
+
+@if (nuevo()) {
+  <form class="tarjeta" (ngSubmit)="crear()">
+    <h2>Nuevo mercado</h2>
+    <div class="form-caja">
+      <label class="campo">Nombre<input name="n" [(ngModel)]="f.nombre" placeholder="Ej. Mercado San Camilo" /></label>
+      <label class="campo">Dirección o referencia (si quieres)<input name="o" [(ngModel)]="f.nota" placeholder="Ej. Puerta 3, al lado de las frutas" /></label>
+    </div>
+    <button type="submit" class="btn" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar mercado' }}</button>
+  </form>
+}
+
+@if (sinMercado() && verActivos()) {
+  <p class="sub">{{ sinMercado() }} {{ sinMercado() === 1 ? 'cliente no tiene' : 'clientes no tienen' }} mercado. Se lo pones en Clientes → Editar.</p>
+}
+
+<div class="mercados">
+  @for (m of lista(); track m.id) {
+    <article class="tarjeta merc">
+      @if (editando() === m.id) {
+        <form class="merc__form" (ngSubmit)="guardarEdicion(m)">
+          <label class="campo">Nombre<input name="en" [(ngModel)]="e.nombre" /></label>
+          <label class="campo">Dirección o referencia<input name="eo" [(ngModel)]="e.nota" placeholder="(opcional)" /></label>
+          <div class="form-botones">
+            <button type="submit" class="btn btn--chico" [disabled]="guardando()">Guardar</button>
+            <button type="button" class="btn btn--chico btn--borde" (click)="editando.set(null)">Cancelar</button>
+          </div>
+          @if (cuantos(m.id)) { <span class="sub sub--chico">El nombre nuevo se cambia también en sus {{ cuantos(m.id) }} clientes.</span> }
+        </form>
+      } @else {
+        <div class="merc__cab">
+          <span class="merc__icono" aria-hidden="true">🏪</span>
+          <div class="merc__txt"><span class="merc__nombre">{{ m.nombre }}</span>@if (m.nota) { <span class="sub sub--chico">{{ m.nota }}</span> }</div>
+        </div>
+        <span class="chip chip--arena">{{ cuantos(m.id) }} {{ cuantos(m.id) === 1 ? 'cliente' : 'clientes' }}</span>
+        <div class="metodos">
+          <button type="button" class="btn btn--chico btn--borde" (click)="editar(m)">Editar</button>
+          <button type="button" (click)="alternar(m)">{{ m.activo ? 'Desactivar' : 'Activar' }}</button>
+        </div>
+      }
+    </article>
+  } @empty { <p class="tarjeta vacio">{{ verActivos() ? 'Todavía no hay mercados. Agrega el primero.' : 'No hay mercados inactivos.' }}</p> }
+</div>

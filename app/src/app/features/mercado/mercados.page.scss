@@ -1,0 +1,11 @@
+.mercados { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.merc { gap: 12px;
+  &__cab { display: flex; align-items: center; gap: 12px; }
+  &__icono { width: 44px; height: 44px; border-radius: 14px; background: var(--cs); display: grid; place-items: center; font-size: 22px; flex: none; }
+  &__txt { display: flex; flex-direction: column; min-width: 0; }
+  &__nombre { font-size: 17px; font-weight: 800; }
+  &__form { display: flex; flex-direction: column; gap: 10px; }
+  .chip { align-self: flex-start; }
+}
+.metodos .btn { flex: 1; min-height: 44px; }
+.form-botones { display: flex; gap: 10px; flex-wrap: wrap; .btn { flex: 1; min-width: 140px; } }

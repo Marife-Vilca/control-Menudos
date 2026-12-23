@@ -58,6 +58,7 @@ export const SECCIONES: Record<Rol, SeccionRol> = {
       { ruta: 'caja', texto: 'Caja', icono: 'caja' },
       { ruta: 'clientes', texto: 'Clientes', icono: 'clientes' },
       { ruta: 'productos', texto: 'Productos', icono: 'etiqueta', grupo: 'AJUSTES' },
+      { ruta: 'mercados', texto: 'Mercados', icono: 'reparto', grupo: 'AJUSTES' },
     ],
   },
   especial: {

@@ -9,3 +9,8 @@
   &__nombre { font-size: 17px; font-weight: 800; } }
 .rojo { color: #A12F63; }
 .metodos .btn { flex: 1; min-height: 44px; }
+.filtro-merc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  .chip-boton { min-height: 36px; padding: 0 14px; background: #FFFFFF; border: 1.5px solid var(--line); color: #1B1F33; font-weight: 700; font-size: 13px;
+    &.on { background: var(--c); border-color: var(--c); color: #FFFFFF; } }
+  .chip--link { text-decoration: none; display: inline-flex; align-items: center; border-style: dashed; color: var(--cd); } }
+.form-botones { display: flex; gap: 10px; flex-wrap: wrap; .btn { flex: 1; min-width: 140px; } }

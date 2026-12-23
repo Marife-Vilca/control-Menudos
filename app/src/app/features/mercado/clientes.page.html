@@ -4,14 +4,23 @@
     <button type="button" role="tab" [class.on]="verActivos()" (click)="verActivos.set(true)">Activos ({{ activos().length }})</button>
     <button type="button" role="tab" [class.on]="!verActivos()" (click)="verActivos.set(false)">Inactivos ({{ clientes().length - activos().length }})</button>
   </div>
-  <button type="button" class="btn btn--sombra" [attr.aria-expanded]="nuevo()" (click)="nuevo.set(!nuevo())">+ Nuevo cliente</button>
+  <button type="button" class="btn btn--sombra" [attr.aria-expanded]="nuevo() && !editando()" (click)="abrirNuevo()">+ Nuevo cliente</button>
 </header>
+
+<div class="filtro-merc" role="group" aria-label="Filtrar por mercado">
+  <button type="button" class="chip chip-boton" [class.on]="filtroMercado() === 'todos'" (click)="filtroMercado.set('todos')">Todos los mercados</button>
+  @for (m of mercados(); track m.id) {
+    @if (m.activo) { <button type="button" class="chip chip-boton" [class.on]="filtroMercado() === m.id" (click)="filtroMercado.set(m.id)">{{ m.nombre }}</button> }
+  }
+  <button type="button" class="chip chip-boton" [class.on]="filtroMercado() === 'sin'" (click)="filtroMercado.set('sin')">Sin mercado</button>
+  <a class="chip chip-boton chip--link" routerLink="/mercado/mercados">✎ Agregar o editar mercados</a>
+</div>
 
 @if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 @if (nuevo()) {
   <form class="tarjeta" (ngSubmit)="guardar()">
-    <h2>Nuevo cliente</h2>
+    <h2>{{ editando() ? 'Editar a ' + editando()!.nombre : 'Nuevo cliente' }}</h2>
     <div class="form-caja">
       <label class="campo">Nombre<input name="n" [(ngModel)]="f.nombre" placeholder="Ej. Juana Huamán" /></label>
       <label class="campo">Teléfono<input name="t" type="tel" [(ngModel)]="f.telefono" placeholder="987 654 321" /></label>
@@ -21,7 +30,8 @@
       <label class="campo">Referido por
         <select name="r" [(ngModel)]="f.referido"><option [ngValue]="null">Nadie</option>@for (c of activos(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }</select></label>
       <label class="campo">Mercado de entrega
-        <select name="m" [(ngModel)]="f.mercado"><option>Mercado Central</option><option>Mercado Modelo</option><option>La Parada</option></select></label>
+        <select name="m" [(ngModel)]="f.mercadoId"><option [ngValue]="null">Sin mercado</option>@for (m of mercadosElegibles(); track m.id) { <option [ngValue]="m.id">{{ m.nombre }}</option> }</select>
+        <a class="sub sub--chico" routerLink="/mercado/mercados">¿No está? Agrégalo aquí</a></label>
     </div>
     <div class="campo">Color (solo clientes por mayor o frecuentes)
       <div class="colores" role="radiogroup" aria-label="Color">
@@ -37,7 +47,10 @@
         <input class="ln-in" name="y" [(ngModel)]="f.yape" placeholder="+ otro nombre de Yape" (keydown.enter)="$event.preventDefault(); agregarYape()" (blur)="agregarYape()" />
       </div>
     </div>
-    <button type="submit" class="btn" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar cliente' }}</button>
+    <div class="form-botones">
+      <button type="submit" class="btn" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : editando() ? 'Guardar cambios' : 'Guardar cliente' }}</button>
+      <button type="button" class="btn btn--borde" (click)="cancelar()">Cancelar</button>
+    </div>
   </form>
 }
 
@@ -58,6 +71,7 @@
       <div class="linea"><span class="muted">Aporte del mes</span><strong>{{ soles(aporte(c.id)) }}</strong></div>
       <div class="metodos">
         <a class="btn btn--chico btn--borde" routerLink="/mercado/cuentas" [queryParams]="{ cliente: c.id }">Ver cuenta</a>
+        <button type="button" (click)="editar(c)">Editar</button>
         <button type="button" (click)="alternar(c)">{{ c.activo ? 'Desactivar' : 'Activar' }}</button>
       </div>
     </article>

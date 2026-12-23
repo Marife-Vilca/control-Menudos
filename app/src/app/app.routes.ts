@@ -52,6 +52,7 @@ export const routes: Routes = [
     { path: 'caja', loadComponent: () => import('./features/mercado/caja.page').then((m) => m.CajaPage) },
     { path: 'clientes', loadComponent: () => import('./features/mercado/clientes.page').then((m) => m.ClientesPage) },
     { path: 'productos', loadComponent: () => import('./features/mercado/productos.page').then((m) => m.ProductosPage) },
+    { path: 'mercados', loadComponent: () => import('./features/mercado/mercados.page').then((m) => m.MercadosPage) },
   ]),
   seccion('especial', [
     { path: '', pathMatch: 'full', loadComponent: () => import('./features/especial/inicio.page').then((m) => m.EspecialInicioPage) },

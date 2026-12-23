@@ -9,6 +9,7 @@ export interface ClienteM {
   nombre: string;
   telefono: string | null;
   mercado: string | null;
+  mercado_id: number | null;
   frecuente: boolean;
   color: string | null;
   paga: 'dia' | 'semana';
@@ -17,6 +18,8 @@ export interface ClienteM {
   activo: boolean;
   cliente_yapes: { id: number; nombre_yape: string }[];
 }
+
+export interface MercadoLugar { id: number; nombre: string; nota: string | null; activo: boolean }
 
 export interface LineaVenta { producto_id: number | null; descripcion: string | null; kilos: number | null; precio_kg: number | null; monto: number }
 export interface Descuento { texto: string; monto: number }
@@ -96,6 +99,24 @@ export class MercadoService {
   }
   async actualizarCliente(id: number, cambios: Partial<ClienteM>): Promise<void> {
     this.ok(await this.sb.from('clientes').update(cambios).eq('id', id), 'guardar el cliente');
+  }
+
+  async quitarYapeCliente(id: number): Promise<void> {
+    this.ok(await this.sb.from('cliente_yapes').delete().eq('id', id), 'quitar el Yape');
+  }
+  async agregarYapesCliente(clienteId: number, yapes: string[]): Promise<void> {
+    if (yapes.length) this.ok(await this.sb.from('cliente_yapes').insert(yapes.map((y) => ({ cliente_id: clienteId, nombre_yape: y }))), 'guardar los Yapes');
+  }
+
+  // ---------- Mercados (lugares de entrega)
+  async mercados(): Promise<MercadoLugar[]> {
+    return this.ok(await this.sb.from('mercados').select('id, nombre, nota, activo').order('nombre'), 'cargar los mercados');
+  }
+  async crearMercado(nombre: string, nota: string | null): Promise<void> {
+    this.ok(await this.sb.from('mercados').insert({ nombre, nota }), 'guardar el mercado');
+  }
+  async actualizarMercado(id: number, cambios: Partial<MercadoLugar>): Promise<void> {
+    this.ok(await this.sb.from('mercados').update(cambios).eq('id', id), 'guardar el mercado');
   }
 
   // ---------- Productos
