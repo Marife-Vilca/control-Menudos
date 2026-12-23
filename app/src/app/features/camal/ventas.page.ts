@@ -5,11 +5,11 @@ import { TicketManoComponent } from '../../shared/components/ticket-mano.compone
 import { ddmm, diaCorto, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
-import { ClienteM, MercadoService, PagoCliente, PrecioEspecial, Saldo, Venta } from '../mercado/mercado.service';
+import { ClienteM, MercadoService, PagoCliente, Saldo, Venta } from '../mercado/mercado.service';
 import { armarTicket } from '../mercado/tickets';
 import { CamalService, Producto } from './camal.service';
 
-interface Linea { p: Producto; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
+interface Linea { p: Producto; soles: string }
 
 interface PreviewTicket {
   nombre: string;
@@ -36,13 +36,14 @@ export class VentasPage implements OnInit {
   readonly lunes = lunesDe(this.hoy);
   readonly clientes = signal<ClienteM[]>([]);
   readonly productos = signal<Producto[]>([]);
-  readonly precios = signal<PrecioEspecial[]>([]);
   readonly ventas = signal<Venta[]>([]);
   readonly saldos = signal<Saldo[]>([]);
   readonly pagosVentas = signal<PagoCliente[]>([]);
   readonly cli = signal<number | null>(null);
   readonly lineas = signal<Linea[]>([]);
   readonly pasaje = signal('0.00');
+  readonly anteriorManual = signal('');
+  readonly guardarAnterior = signal(true);
   readonly descs = signal<{ c: string; m: string }[]>([]);
   readonly incluirAnterior = signal(true);
   readonly nuevoCli = signal(false);
@@ -59,11 +60,16 @@ export class VentasPage implements OnInit {
 
   readonly cliente = computed(() => this.clientes().find((c) => c.id === this.cli()) ?? null);
   readonly numero = computed(() => this.ventas().filter((v) => v.fecha === this.hoy).length + 1);
-  readonly totalLinea = (l: Linea) => (l.modo === 'kilo' ? (leerNumero(l.kg) ?? 0) * (leerNumero(l.precio) ?? 0) : leerNumero(l.soles) ?? 0);
+  readonly totalLinea = (l: Linea) => leerNumero(l.soles) ?? 0;
+  readonly anteriorManualNum = computed(() => Math.max(0, leerNumero(this.anteriorManual()) ?? 0));
   readonly total = computed(() =>
     this.lineas().reduce((a, l) => a + this.totalLinea(l), 0)
     + (leerNumero(this.pasaje()) ?? 0)
     - this.descs().reduce((a, d) => a + (leerNumero(d.m) ?? 0), 0),
+  );
+  readonly puedeEnviar = computed(() =>
+    this.lineas().some((l) => this.totalLinea(l) > 0)
+    || (this.guardarAnterior() && this.anteriorManualNum() > 0.004),
   );
 
   readonly saldosCliente = computed(() => {
@@ -76,14 +82,14 @@ export class VentasPage implements OnInit {
   readonly anteriorCliente = computed(() => this.saldosCliente().reduce((a, s) => a + s.debe, 0));
 
   readonly ticket = computed(() => {
-    const anterior = this.incluirAnterior() ? this.anteriorCliente() : 0;
+    const anterior = (this.incluirAnterior() ? this.anteriorCliente() : 0) + this.anteriorManualNum();
     return armarTicket([{
       pasaje: leerNumero(this.pasaje()) ?? 0,
       venta_lineas: this.lineas().map((l) => ({
         producto_id: l.p.id,
         descripcion: l.p.nombre,
-        kilos: leerNumero(l.kg),
-        precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null,
+        kilos: null,
+        precio_kg: null,
         monto: this.totalLinea(l),
       })),
       venta_descuentos: this.descs()
@@ -121,15 +127,10 @@ export class VentasPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [c, p, pr] = await Promise.all([
-        this.mercado.clientes(),
-        this.camal.productos(),
-        this.mercado.preciosEspeciales().catch(() => [] as PrecioEspecial[]),
-      ]);
+      const [c, p] = await Promise.all([this.mercado.clientes(), this.camal.productos()]);
       const activos = c.filter((x) => x.activo);
       this.clientes.set(activos);
       this.productos.set(p);
-      this.precios.set(pr);
       if (activos.length) this.elegir(activos[0]);
       await this.cargarVentas();
     } catch (e) {
@@ -143,14 +144,12 @@ export class VentasPage implements OnInit {
   }
 
   agregar(p: Producto): void {
-    const especial = this.precios().find((x) => x.cliente_id === this.cli() && x.producto_id === p.id)?.precio;
-    const precio = especial ?? (p.precio_base || null);
-    const modo = p.cobra_por === 'kilo' ? 'kilo' : 'monto';
-    this.lineas.set([...this.lineas(), { p, modo, soles: '', kg: '', precio: precio ? precio.toFixed(2) : '' }]);
+    this.lineas.set([...this.lineas(), { p, soles: '' }]);
   }
 
-  cambiar(i: number, patch: Partial<Linea>): void {
-    this.lineas.set(this.lineas().map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  cambiar(i: number, e: Event): void {
+    const soles = this.val(e);
+    this.lineas.set(this.lineas().map((l, j) => (j === i ? { ...l, soles } : l)));
   }
 
   quitar(i: number): void {
@@ -228,11 +227,13 @@ export class VentasPage implements OnInit {
       .map((l) => ({
         producto_id: l.p.id,
         descripcion: null,
-        kilos: leerNumero(l.kg),
-        precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null,
+        kilos: null,
+        precio_kg: null,
         monto: Math.round(this.totalLinea(l) * 100) / 100,
       }));
-    if (!lineas.length) return this.error.set('Agrega lo que lleva con su monto.');
+    const antManual = this.anteriorManualNum();
+    const anotarAnterior = this.guardarAnterior() && antManual > 0.004;
+    if (!lineas.length && !anotarAnterior) return this.error.set('Agrega lo que lleva o el saldo anterior.');
     const pasaje = leerNumero(this.pasaje()) ?? 0;
     const descuentos = this.descs()
       .filter((d) => (leerNumero(d.m) ?? 0) > 0)
@@ -242,10 +243,28 @@ export class VentasPage implements OnInit {
     this.enviando.set(true);
     this.error.set(null);
     try {
-      await this.camal.crearVentaCamal(this.hoy, c.id, lineas, { pasaje, total, descuentos });
-      this.listo.set(`Cuenta de ${c.nombre} enviada a Especial y asociada en Mercado.`);
+      if (anotarAnterior) {
+        const montoAnt = Math.round(antManual * 100) / 100;
+        await this.camal.crearVentaCamal(
+          sumarDias(this.hoy, -1),
+          c.id,
+          [{ producto_id: null, descripcion: 'Saldo anterior', kilos: null, precio_kg: null, monto: montoAnt }],
+          { pasaje: 0, total: montoAnt },
+        );
+      }
+      if (lineas.length) {
+        await this.camal.crearVentaCamal(this.hoy, c.id, lineas, { pasaje, total, descuentos });
+      }
+      this.listo.set(
+        lineas.length && anotarAnterior
+          ? `Cuenta y saldo anterior (${soles(antManual)}) de ${c.nombre} enviados a Especial.`
+          : anotarAnterior
+            ? `Saldo anterior (${soles(antManual)}) guardado para ${c.nombre}.`
+            : `Cuenta de ${c.nombre} enviada a Especial y asociada en Mercado.`,
+      );
       this.lineas.set([]);
       this.descs.set([]);
+      this.anteriorManual.set('');
       this.pasaje.set(c.pasaje ? c.pasaje.toFixed(2) : '0.00');
       await this.cargarVentas();
     } catch (e) {

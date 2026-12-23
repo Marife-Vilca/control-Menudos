@@ -52,6 +52,18 @@
         <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" aria-label="Pasaje" [value]="pasaje()" (input)="pasaje.set(val($event))" />
       </div>
       <div class="extra extra--col">
+        <div class="extra__fila">
+          <span class="extra__txt">+ Anterior</span>
+          <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Saldo anterior" [value]="anteriorManual()" (input)="anteriorManual.set(val($event))" />
+        </div>
+        @if (anteriorManualNum() > 0.004) {
+          <label class="anterior-check anterior-check--chico">
+            <input type="checkbox" [checked]="guardarAnterior()" (change)="guardarAnterior.set($any($event.target).checked)" />
+            <span>Guardar también como deuda inicial del cliente</span>
+          </label>
+        }
+      </div>
+      <div class="extra extra--col">
         <div class="extra__fila"><span class="extra__txt extra__txt--desc">− Descuentos</span><button type="button" class="btn btn--chico btn--borde" (click)="agregarDesc()">+ Descuento</button></div>
         @for (d of descs(); track $index; let i = $index) {
           <div class="ln__campos">

@@ -75,6 +75,7 @@
 .anterior-check {
   display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #6B5430; cursor: pointer;
   input { width: 18px; height: 18px; accent-color: var(--c); cursor: pointer; }
+  &--chico { font-size: 12px; color: #5B6178; input { width: 16px; height: 16px; } }
 }
 .anterior-lista { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #5B6178; }
 .anterior-item { display: flex; justify-content: space-between; align-items: center; }

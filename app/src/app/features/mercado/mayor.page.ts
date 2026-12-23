@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal, viewChild } from '@angular
 import { Router, RouterLink } from '@angular/router';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { TicketManoComponent } from '../../shared/components/ticket-mano.component';
-import { ddmm, diaCorto, diaLargo, hoyISO } from '../../shared/fechas';
+import { ddmm, diaCorto, diaLargo, hoyISO, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
@@ -32,6 +32,8 @@ export class MayorPage implements OnInit {
   readonly cli = signal<number | null>(null);
   readonly lineas = signal<Linea[]>([]);
   readonly pasaje = signal('0.00');
+  readonly anteriorManual = signal('');
+  readonly guardarAnterior = signal(true);
   readonly descs = signal<{ c: string; m: string }[]>([]);
   readonly incluirAnterior = signal(true);
   readonly metodo = signal<Metodo>('no_pago');
@@ -47,12 +49,13 @@ export class MayorPage implements OnInit {
     return this.saldos().filter((s) => s.cliente_id === id && s.debe > 0.004).sort((a, b) => a.fecha.localeCompare(b.fecha));
   });
   readonly anteriorCliente = computed(() => this.saldosCliente().reduce((a, s) => a + s.debe, 0));
+  readonly anteriorManualNum = computed(() => Math.max(0, leerNumero(this.anteriorManual()) ?? 0));
   readonly totalLinea = (l: Linea) => (l.modo === 'kilo' ? (leerNumero(l.kg) ?? 0) * (leerNumero(l.precio) ?? 0) : leerNumero(l.soles) ?? 0);
   readonly total = computed(() => this.lineas().reduce((a, l) => a + this.totalLinea(l), 0) + (leerNumero(this.pasaje()) ?? 0)
     - this.descs().reduce((a, d) => a + (leerNumero(d.m) ?? 0), 0));
   readonly pagado = computed(() => (this.metodo() === 'no_pago' ? 0 : this.pago() === '' ? this.total() : leerNumero(this.pago()) ?? 0));
   readonly ticket = computed(() => {
-    const anterior = this.incluirAnterior() ? this.anteriorCliente() : 0;
+    const anterior = (this.incluirAnterior() ? this.anteriorCliente() : 0) + this.anteriorManualNum();
     const t = armarTicket([{
       pasaje: leerNumero(this.pasaje()) ?? 0,
       venta_lineas: this.lineas().map((l) => ({ producto_id: l.p.id, descripcion: l.p.nombre, kilos: leerNumero(l.kg), precio_kg: null, monto: this.totalLinea(l) })),
@@ -121,19 +124,31 @@ export class MayorPage implements OnInit {
     const c = this.cliente();
     if (!c) return this.error.set('Elige el cliente.');
     const lineas = this.lineas().filter((l) => this.totalLinea(l) > 0);
-    if (!lineas.length) return this.error.set('Agrega lo que lleva con su monto.');
+    const antManual = this.anteriorManualNum();
+    const anotarAnterior = this.guardarAnterior() && antManual > 0.004;
+    if (!lineas.length && !anotarAnterior) return this.error.set('Agrega lo que lleva con su monto o el saldo anterior.');
     this.guardando.set(true);
     this.error.set(null);
     try {
-      const total = Math.max(0, this.total());
-      await this.api.crearVenta(
-        { tipo: 'mayor', cliente_id: c.id, fecha: this.hoy, pasaje: leerNumero(this.pasaje()) ?? 0, total, pagado: Math.min(total, this.pagado()), metodo: this.metodo() },
-        lineas.map((l) => ({
-          producto_id: l.p.id, descripcion: null, kilos: leerNumero(l.kg),
-          precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100,
-        })),
-        this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0).map((d) => ({ texto: d.c.trim() || 'descuento', monto: leerNumero(d.m)! })),
-      );
+      if (anotarAnterior) {
+        const montoAnt = Math.round(antManual * 100) / 100;
+        await this.api.crearVenta(
+          { tipo: 'mayor', cliente_id: c.id, fecha: sumarDias(this.hoy, -1), pasaje: 0, total: montoAnt, pagado: 0, metodo: 'no_pago' },
+          [{ producto_id: null, descripcion: 'Saldo anterior', kilos: null, precio_kg: null, monto: montoAnt }],
+        );
+      }
+      if (lineas.length) {
+        const total = Math.max(0, this.total());
+        await this.api.crearVenta(
+          { tipo: 'mayor', cliente_id: c.id, fecha: this.hoy, pasaje: leerNumero(this.pasaje()) ?? 0, total, pagado: Math.min(total, this.pagado()), metodo: this.metodo() },
+          lineas.map((l) => ({
+            producto_id: l.p.id, descripcion: null, kilos: leerNumero(l.kg),
+            precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100,
+          })),
+          this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0).map((d) => ({ texto: d.c.trim() || 'descuento', monto: leerNumero(d.m)! })),
+        );
+      }
+      this.anteriorManual.set('');
       await this.router.navigate(['/mercado/cuentas'], { queryParams: { cliente: c.id } });
     } catch (e) { this.mostrar(e); } finally { this.guardando.set(false); }
   }

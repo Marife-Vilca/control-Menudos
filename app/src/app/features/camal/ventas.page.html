@@ -47,6 +47,7 @@
       <div class="fila-paso">
         <span class="paso">2</span>
         <h2 class="paso__titulo">Lo que lleva</h2>
+        <span class="sub sub--chico">Solo en soles</span>
       </div>
       <div class="chips">
         @for (p of productos(); track p.id) {
@@ -55,31 +56,29 @@
       </div>
       @for (l of lineas(); track $index; let i = $index) {
         <div class="ln">
-          <div class="ln__cab">
+          <div class="ln__campos">
             <span class="ln__nombre">{{ l.p.nombre }}</span>
-            <div class="segmentado segmentado--gris segmentado--mini">
-              <button type="button" [class.on]="l.modo === 'monto'" (click)="cambiar(i, { modo: 'monto' })">En soles</button>
-              <button type="button" [class.on]="l.modo === 'kilo'" (click)="cambiar(i, { modo: 'kilo' })">Kilo × precio</button>
-            </div>
+            <span>S/</span>
+            <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" [attr.aria-label]="'Monto en soles de ' + l.p.nombre" [value]="l.soles" (input)="cambiar(i, $event)" />
             <button type="button" class="mini-btn" aria-label="Quitar" (click)="quitar(i)">✕</button>
           </div>
-          @if (l.modo === 'monto') {
-            <div class="ln__campos">
-              <span>S/</span><input class="ln-in" inputmode="decimal" placeholder="0.00" aria-label="Monto en soles" [value]="l.soles" (input)="cambiar(i, { soles: val($event) })" />
-              <input class="ln-in" inputmode="decimal" placeholder="kilos (opcional)" aria-label="Kilos" [value]="l.kg" (input)="cambiar(i, { kg: val($event) })" /><span>kg</span>
-            </div>
-          } @else {
-            <div class="ln__campos">
-              <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.0" aria-label="Kilos" [value]="l.kg" (input)="cambiar(i, { kg: val($event) })" /><span>kg ×</span>
-              <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Precio por kilo" [value]="l.precio" (input)="cambiar(i, { precio: val($event) })" />
-              <strong>= S/ {{ plano(totalLinea(l)) }}</strong>
-            </div>
-          }
         </div>
       }
       <div class="extra">
         <span class="extra__txt">+ Pasaje</span>
         <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" aria-label="Pasaje" [value]="pasaje()" (input)="pasaje.set(val($event))" />
+      </div>
+      <div class="extra extra--col">
+        <div class="extra__fila">
+          <span class="extra__txt">+ Anterior</span>
+          <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Saldo anterior" [value]="anteriorManual()" (input)="anteriorManual.set(val($event))" />
+        </div>
+        @if (anteriorManualNum() > 0.004) {
+          <label class="anterior-check anterior-check--chico">
+            <input type="checkbox" [checked]="guardarAnterior()" (change)="guardarAnterior.set($any($event.target).checked)" />
+            <span>Guardar también como deuda inicial del cliente</span>
+          </label>
+        }
       </div>
       <div class="extra extra--col">
         <div class="extra__fila">
@@ -124,7 +123,7 @@
     <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar ticket como imagen</button>
     <section class="tarjeta">
       <span class="sub sub--chico">Se paga por Yape a Especial · ella da el check. El ticket queda asociado a la cuenta del cliente en Mercado y Especial.</span>
-      <button type="button" class="btn btn--sombra btn--ancho" [disabled]="enviando() || !lineas().length" (click)="enviar()">
+      <button type="button" class="btn btn--sombra btn--ancho" [disabled]="enviando() || !puedeEnviar()" (click)="enviar()">
         {{ enviando() ? 'Enviando…' : 'Enviar a Especial' }}
       </button>
     </section>

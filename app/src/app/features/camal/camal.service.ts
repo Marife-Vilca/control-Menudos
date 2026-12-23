@@ -417,7 +417,7 @@ export class CamalService {
   async crearVentaCamal(
     fecha: string,
     clienteId: number,
-    lineas: { producto_id: number; descripcion?: string | null; kilos?: number | null; precio_kg?: number | null; monto: number }[],
+    lineas: { producto_id: number | null; descripcion?: string | null; kilos?: number | null; precio_kg?: number | null; monto: number }[],
     extra: { pasaje?: number; total?: number; descuentos?: { texto: string; monto: number }[] } = {},
   ): Promise<number> {
     const pasaje = extra.pasaje ?? 0;
