@@ -2,8 +2,8 @@
   "name": "Virgen de Chapi",
   "short_name": "Virgen de Chapi",
   "display": "standalone",
-  "scope": "./",
-  "start_url": "./",
+  "scope": "/control-Menudos/",
+  "start_url": "/control-Menudos/",
   "icons": [
     {
       "src": "icons/icon-72x72.png",
@@ -58,10 +58,17 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "description": "Control de menudos · Comercial Virgen de Chapi",
   "theme_color": "#3B2F8F",
   "background_color": "#F4F2FC",
-  "lang": "es-PE"
+  "lang": "es-PE",
+  "id": "/control-Menudos/"
 }
