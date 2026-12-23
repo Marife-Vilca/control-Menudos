@@ -7,3 +7,4 @@
 
 alter table public.perfiles
   add column usuario text unique check (usuario ~ '^[a-z0-9._]{3,30}$');
+
