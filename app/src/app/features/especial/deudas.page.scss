@@ -1,6 +1,19 @@
 .hoja { gap: 14px;
   &__nombre { font-size: 18px; }
-  &__tabla { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px 14px; font-size: 14px; align-items: center; }
+  &__tabla { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  &__head, &__fila { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px 14px; align-items: center; }
+  &__head { padding: 0 10px 4px; }
   &__th { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: #5B6178; }
+  &__fila {
+    width: 100%; padding: 8px 10px; border-radius: 12px; border: 1.5px solid transparent;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    &:hover { background: var(--field); }
+    &.on { background: var(--cs); border-color: var(--c); }
+  }
+  &__tickets { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1.5px dashed #E3E9F5; }
+  &__tickets-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+}
+.ver-todos-btn {
+  background: none; border: 0; padding: 0; font-size: 12px; font-weight: 700; color: var(--cd); cursor: pointer; font-family: inherit;
 }
 .der { text-align: right; }

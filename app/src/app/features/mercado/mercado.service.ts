@@ -34,6 +34,7 @@ export interface Venta {
   total: number;
   pagado: number;
   metodo: Metodo;
+  cobrado?: boolean;
   created_at: string;
   venta_lineas: (LineaVenta & { productos?: { nombre: string } | null })[];
   venta_descuentos: Descuento[];
@@ -146,6 +147,21 @@ export class MercadoService {
     if (filtro.tipo) q = q.eq('tipo', filtro.tipo);
     if (filtro.cliente) q = q.eq('cliente_id', filtro.cliente);
     return this.ok(await q, 'cargar ventas');
+  }
+  async ventasPorIds(ids: number[]): Promise<Venta[]> {
+    if (!ids.length) return [];
+    return this.ok(await this.sb.from('ventas').select(VENTA).in('id', ids).order('fecha').order('created_at'), 'cargar ventas');
+  }
+  async ventasRecientesCliente(clienteId: number, limite = 20): Promise<Venta[]> {
+    return this.ok(
+      await this.sb.from('ventas').select(VENTA).eq('cliente_id', clienteId).eq('tipo', 'mayor')
+        .order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(limite),
+      'cargar ventas',
+    );
+  }
+  async pagosDeVentas(ids: number[]): Promise<PagoCliente[]> {
+    if (!ids.length) return [];
+    return this.ok(await this.sb.from('pagos_clientes').select('*').in('venta_id', ids).order('fecha').order('created_at'), 'cargar pagos');
   }
   async crearVenta(v: { tipo: 'mayor' | 'menor'; cliente_id: number | null; fecha: string; pasaje: number; total: number; pagado: number; metodo: Metodo },
     lineas: LineaVenta[], descuentos: Descuento[] = []): Promise<number> {

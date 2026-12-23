@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal, viewChild } from '@angular
 import { ActivatedRoute } from '@angular/router';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { TicketManoComponent, agrupar } from '../../shared/components/ticket-mano.component';
-import { ddmm, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
+import { ddmm, diaCorto, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, Compra, MercadoService, PagoCliente, PagoProveedor, ProveedorM, Saldo, Venta } from './mercado.service';
@@ -11,8 +11,15 @@ import { armarTicket } from './tickets';
 type Tipo = 'dia' | 'semana' | 'prov';
 
 interface Item {
-  clave: string; nombre: string; color: string | null; sub: string; monto: number;
-  ticket: ReturnType<typeof armarTicket>; numero: string; fecha: string;
+  clave: string;
+  nombre: string;
+  color: string | null;
+  etiqueta?: string;
+  sub: string;
+  monto: number;
+  ticket: ReturnType<typeof armarTicket>;
+  numero: string;
+  fecha: string;
   pagar: { tipo: 'cliente'; clienteId: number; ventaId: number | null } | { tipo: 'prov'; proveedorId: number };
 }
 
@@ -32,9 +39,11 @@ export class CuentasPage implements OnInit {
   readonly lunes = lunesDe(this.hoy);
   readonly tipo = signal<Tipo>('dia');
   readonly sel = signal<Record<Tipo, string | null>>({ dia: null, semana: null, prov: null });
+  readonly filtroCliente = signal<number | null>(null);
   readonly clientes = signal<ClienteM[]>([]);
   readonly ventasSemana = signal<Venta[]>([]);
-  readonly pagosSemana = signal<PagoCliente[]>([]);
+  readonly ventasExtra = signal<Venta[]>([]);
+  readonly pagosVentas = signal<PagoCliente[]>([]);
   readonly saldos = signal<Saldo[]>([]);
   readonly proveedores = signal<ProveedorM[]>([]);
   readonly compras = signal<Compra[]>([]);
@@ -47,42 +56,110 @@ export class CuentasPage implements OnInit {
   readonly soles = soles;
 
   private cli = (id: number | null) => this.clientes().find((c) => c.id === id);
+  nombreCli = (id: number | null) => this.cli(id)?.nombre ?? 'Cliente';
   private hora = (v: Venta) => new Date(v.created_at).toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' });
+
+  private todasVentas = computed(() => {
+    const mapa = new Map<number, Venta>();
+    for (const v of this.ventasSemana()) mapa.set(v.id, v);
+    for (const v of this.ventasExtra()) mapa.set(v.id, v);
+    return [...mapa.values()].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.created_at.localeCompare(b.created_at));
+  });
+
+  readonly vacioTexto = computed(() => {
+    const cid = this.filtroCliente();
+    if (cid) return `No hay ventas ni deudas pendientes para ${this.nombreCli(cid)}.`;
+    return this.tipo() === 'dia'
+      ? 'No hay ventas por mayor hoy.'
+      : this.tipo() === 'semana'
+        ? 'No hay cuentas semanales esta semana.'
+        : 'No hay compras esta semana.';
+  });
 
   readonly items = computed<Item[]>(() => {
     const t = this.tipo();
+    const fc = this.filtroCliente();
+
     if (t === 'dia') {
-      const deHoy = this.ventasSemana().filter((v) => v.fecha === this.hoy && v.tipo === 'mayor');
-      return deHoy.map((v, i): Item => {
+      const idsPendientes = new Set(this.saldos().map((s) => s.venta_id));
+      let listaVentas: Venta[];
+      if (fc) {
+        // Al entrar desde "Ver cuenta", muestra todas sus ventas de hoy, las que aún debe (Camal o Mercado)
+        // y si no tiene de hoy ni pendientes, sus ventas recientes para que nunca salga vacía.
+        const delCli = this.todasVentas().filter((v) => v.cliente_id === fc && v.tipo === 'mayor');
+        const hoyOPend = delCli.filter((v) => v.fecha === this.hoy || idsPendientes.has(v.id));
+        listaVentas = hoyOPend.length ? hoyOPend : delCli;
+      } else {
+        listaVentas = this.todasVentas().filter((v) => v.tipo === 'mayor' && (v.fecha === this.hoy || idsPendientes.has(v.id)));
+      }
+
+      const contFecha = new Map<string, number>();
+      return listaVentas.map((v): Item => {
         const c = this.cli(v.cliente_id);
-        const pagos = this.pagosSemana().filter((p) => p.venta_id === v.id);
-        const pagosT = [...(v.pagado > 0 ? [{ txt: 'pagó', monto: v.pagado }] : []), ...pagos.map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto }))];
+        const idx = (contFecha.get(v.fecha) ?? 0) + 1;
+        contFecha.set(v.fecha, idx);
+        const origenTxt = v.origen === 'camal' ? 'Camal' : 'Mercado';
+        const pagos = this.pagosVentas().filter((p) => p.venta_id === v.id);
+        const pagosT = [
+          ...(v.pagado > 0 ? [{ txt: 'pagó', monto: v.pagado }] : []),
+          ...pagos.map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto })),
+        ];
+        // Anterior: lo que el mismo cliente aún debe de otras ventas anteriores a esta.
+        const anterior = v.cliente_id
+          ? this.saldos()
+            .filter((s) => s.cliente_id === v.cliente_id && s.venta_id !== v.id && s.fecha <= v.fecha && (s.fecha < v.fecha || s.venta_id < v.id))
+            .reduce((a, s) => a + s.debe, 0)
+          : 0;
         const metodo = v.metodo === 'yape' ? 'con Yape' : v.metodo === 'efectivo' ? 'en efectivo' : '';
-        const numero = `VENTA #${String(i + 1).padStart(3, '0')} · ${this.hora(v)}`;
+        const numero = `${origenTxt.toUpperCase()} · #${String(idx).padStart(3, '0')} · ${this.hora(v)}`;
+        const tk = armarTicket([v], { anterior, pagos: pagosT, metodo });
+        const saldoVenta = this.saldos().find((s) => s.venta_id === v.id)?.debe ?? 0;
+        const sub = `${diaCorto(v.fecha)}${saldoVenta > 0.004 ? ' · debe ' + soles(saldoVenta) : ' · pagado'}`;
         return {
-          clave: 'v' + v.id, nombre: c?.nombre ?? 'Cliente', color: c?.color ?? null, numero, fecha: `${ddmm(v.fecha)}/${v.fecha.slice(0, 4)}`,
-          sub: numero, monto: v.total, ticket: armarTicket([v], { pagos: pagosT, metodo }),
+          clave: 'v' + v.id,
+          nombre: c?.nombre ?? 'Cliente',
+          color: c?.color ?? null,
+          etiqueta: origenTxt,
+          numero,
+          fecha: `${ddmm(v.fecha)}/${v.fecha.slice(0, 4)}`,
+          sub,
+          monto: v.total,
+          ticket: tk,
           pagar: { tipo: 'cliente' as const, clienteId: v.cliente_id!, ventaId: v.id },
         };
       }).reverse();
     }
+
     if (t === 'semana') {
-      return this.clientes().filter((c) => c.paga === 'semana').map((c): Item | null => {
+      const lista = this.clientes().filter((c) => c.paga === 'semana' && (!fc || c.id === fc));
+      return lista.map((c): Item | null => {
         const vs = this.ventasSemana().filter((v) => v.cliente_id === c.id && v.tipo === 'mayor');
         const anterior = this.saldos().filter((s) => s.cliente_id === c.id && s.fecha < this.lunes).reduce((a, s) => a + s.debe, 0);
         if (!vs.length && anterior <= 0) return null;
+        const idsVs = new Set(vs.map((v) => v.id));
         const pagos = [
           ...vs.filter((v) => v.pagado > 0).map((v) => ({ txt: 'pagó ' + ddmm(v.fecha), monto: v.pagado })),
-          ...this.pagosSemana().filter((p) => p.cliente_id === c.id).map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto })),
+          ...this.pagosVentas().filter((p) => p.cliente_id === c.id && p.fecha >= this.lunes && (!p.venta_id || idsVs.has(p.venta_id))).map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto })),
         ];
         const tk = armarTicket(vs, { anterior, pagos });
+        const tieneCamal = vs.some((v) => v.origen === 'camal');
+        const tieneMercado = vs.some((v) => v.origen === 'mercado');
+        const origenSub = tieneCamal && tieneMercado ? 'Mercado + Camal' : tieneCamal ? 'Camal' : tieneMercado ? 'Mercado' : '';
         return {
-          clave: 'c' + c.id, nombre: c.nombre, color: c.color, numero: 'CUENTA SEMANAL', fecha: `${ddmm(this.lunes)} al ${ddmm(sumarDias(this.lunes, 5))}`,
-          sub: `${vs.length} venta${vs.length === 1 ? '' : 's'}${anterior > 0 ? ' + anterior' : ''}`, monto: tk.debe, ticket: tk,
+          clave: 'c' + c.id,
+          nombre: c.nombre,
+          color: c.color,
+          etiqueta: origenSub || undefined,
+          numero: 'CUENTA SEMANAL',
+          fecha: `${ddmm(this.lunes)} al ${ddmm(sumarDias(this.lunes, 5))}`,
+          sub: `${vs.length} venta${vs.length === 1 ? '' : 's'}${anterior > 0 ? ' + anterior' : ''}`,
+          monto: tk.debe,
+          ticket: tk,
           pagar: { tipo: 'cliente' as const, clienteId: c.id, ventaId: null },
         };
       }).filter((x): x is Item => !!x);
     }
+
     return this.proveedores().map((p): Item | null => {
       const cs = this.compras().filter((c) => c.proveedor_id === p.id);
       const semana = cs.filter((c) => c.fecha >= this.lunes);
@@ -107,8 +184,10 @@ export class CuentasPage implements OnInit {
         { txt: '', monto: plano(total), tipo: 'fuerte' as const },
         ...pagos.map((x) => ({ txt: x.txt, monto: '−' + plano(x.monto), tipo: 'desc' as const })),
       ];
-      const ticket = { grupos: agrupar(lineas), totales, total, debe,
-        estado: debe > 0.004 ? { txt: 'Le debes', sub: '', monto: debe } : { txt: 'Pagado', sub: '', monto: 0 } };
+      const ticket = {
+        grupos: agrupar(lineas), totales, total, debe,
+        estado: debe > 0.004 ? { txt: 'Le debes', sub: '', monto: debe } : { txt: 'Pagado', sub: '', monto: 0 },
+      };
       return {
         clave: 'p' + p.id, nombre: p.nombre, color: null, numero: 'COMPRAS', fecha: `${ddmm(this.lunes)} al ${ddmm(sumarDias(this.lunes, 5))}`,
         sub: `${semana.length} compra${semana.length === 1 ? '' : 's'}`, monto: debe, ticket,
@@ -123,14 +202,24 @@ export class CuentasPage implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    await this.cargar();
     const c = Number(this.route.snapshot.queryParamMap.get('cliente'));
+    await this.cargar(c || null);
     if (c) {
+      this.filtroCliente.set(c);
       const semanal = this.cli(c)?.paga === 'semana';
       this.tipo.set(semanal ? 'semana' : 'dia');
       const item = this.items().find((i) => i.pagar.tipo === 'cliente' && i.pagar.clienteId === c);
       if (item) this.elegir(item);
+      else if (semanal) {
+        // Si es semanal sin ventas esta semana ni saldo anterior, busca sus tickets en "dia"
+        this.tipo.set('dia');
+      }
     }
+  }
+
+  limpiarFiltro(): void {
+    this.filtroCliente.set(null);
+    this.pagando.set(false);
   }
 
   cambiarTipo(t: Tipo): void { this.tipo.set(t); this.pagando.set(false); }
@@ -166,7 +255,7 @@ export class CuentasPage implements OnInit {
       }
       this.pagando.set(false);
       this.ok.set(`Pago de ${soles(monto)} registrado.`);
-      await this.cargar();
+      await this.cargar(this.filtroCliente());
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo registrar.'); }
   }
 
@@ -175,15 +264,41 @@ export class CuentasPage implements OnInit {
     if (el) await guardarComoImagen(el, `cuenta-${this.actual()?.nombre ?? ''}-${this.hoy}`).catch(() => this.error.set('No se pudo crear la imagen.'));
   }
 
-  private async cargar(): Promise<void> {
+  private async cargar(clienteParam: number | null = null): Promise<void> {
     try {
       const domingo = sumarDias(this.lunes, 6);
       const [c, v, pc, s, p, co, pp] = await Promise.all([
-        this.api.clientes(), this.api.ventas(this.lunes, domingo, { origen: 'mercado' }), this.api.pagosClientes(this.lunes, domingo),
-        this.api.saldos(), this.api.proveedores(), this.api.compras(null, domingo), this.api.pagosProveedores(null, domingo),
+        this.api.clientes(),
+        this.api.ventas(this.lunes, domingo),
+        this.api.pagosClientes(this.lunes, domingo),
+        this.api.saldos(),
+        this.api.proveedores(),
+        this.api.compras(null, domingo),
+        this.api.pagosProveedores(null, domingo),
       ]);
-      this.clientes.set(c); this.ventasSemana.set(v); this.pagosSemana.set(pc); this.saldos.set(s.filter((x) => x.origen === 'mercado'));
-      this.proveedores.set(p); this.compras.set(co); this.pagosProv.set(pp);
+      // Carga también ventas anteriores que aún tienen saldo pendiente (Camal o Mercado)
+      const enSemana = new Set(v.map((x) => x.id));
+      const faltan = s.map((x) => x.venta_id).filter((id) => !enSemana.has(id));
+      const [extraSaldos, recientesCli] = await Promise.all([
+        this.api.ventasPorIds(faltan),
+        clienteParam ? this.api.ventasRecientesCliente(clienteParam, 15) : Promise.resolve([] as Venta[]),
+      ]);
+      const extraMap = new Map<number, Venta>();
+      for (const x of [...extraSaldos, ...recientesCli]) if (!enSemana.has(x.id)) extraMap.set(x.id, x);
+      const extras = [...extraMap.values()];
+      const idsTodos = [...v.map((x) => x.id), ...extras.map((x) => x.id)];
+      const pagosTodos = await this.api.pagosDeVentas(idsTodos);
+      const pagosMap = new Map<number, PagoCliente>();
+      for (const x of [...pc, ...pagosTodos]) pagosMap.set(x.id, x);
+
+      this.clientes.set(c);
+      this.ventasSemana.set(v);
+      this.ventasExtra.set(extras);
+      this.pagosVentas.set([...pagosMap.values()]);
+      this.saldos.set(s);
+      this.proveedores.set(p);
+      this.compras.set(co);
+      this.pagosProv.set(pp);
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

@@ -1,11 +1,18 @@
 <header class="cabecera">
-  <div class="cabecera__txt"><h1 class="titulo">Cuentas y tickets</h1><span class="sub">Listos para guardar como imagen</span></div>
+  <div class="cabecera__txt"><h1 class="titulo">Cuentas y tickets</h1><span class="sub">Mercado y Camal · listos para guardar como imagen</span></div>
   <div class="segmentado" role="tablist" aria-label="Tipo de ticket">
     <button type="button" role="tab" [class.on]="tipo() === 'dia'" (click)="cambiarTipo('dia')">Venta del día</button>
     <button type="button" role="tab" [class.on]="tipo() === 'semana'" (click)="cambiarTipo('semana')">Semanal</button>
     <button type="button" role="tab" [class.on]="tipo() === 'prov'" (click)="cambiarTipo('prov')">Proveedores</button>
   </div>
 </header>
+
+@if (filtroCliente(); as cid) {
+  <div class="filtro-cli">
+    <span>Mostrando cuenta de <strong>{{ nombreCli(cid) }}</strong> (Mercado y Camal)</span>
+    <button type="button" class="btn btn--chico btn--borde" (click)="limpiarFiltro()">Ver todos</button>
+  </div>
+}
 
 @if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 @if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
@@ -15,11 +22,14 @@
     @for (i of items(); track i.clave) {
       <button type="button" class="lista-sel" [class.on]="i.clave === actual()?.clave" [attr.aria-pressed]="i.clave === actual()?.clave" (click)="elegir(i)">
         <app-avatar [nombre]="i.nombre" [color]="i.color" [tam]="38" />
-        <span class="lista-sel__txt"><span class="lista-sel__nombre">{{ i.nombre }}</span><span class="lista-sel__sub">{{ i.sub }}</span></span>
+        <span class="lista-sel__txt">
+          <span class="lista-sel__nombre">{{ i.nombre }} @if (i.etiqueta) { <span class="badge-origen">{{ i.etiqueta }}</span> }</span>
+          <span class="lista-sel__sub">{{ i.sub }}</span>
+        </span>
         <span class="lista-sel__monto">{{ soles(i.monto) }}</span>
       </button>
     } @empty {
-      <p class="tarjeta vacio">{{ tipo() === 'dia' ? 'No hay ventas por mayor hoy.' : tipo() === 'semana' ? 'No hay cuentas semanales esta semana.' : 'No hay compras esta semana.' }}</p>
+      <p class="tarjeta vacio">{{ vacioTexto() }}</p>
     }
   </section>
 

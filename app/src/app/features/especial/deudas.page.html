@@ -1,5 +1,5 @@
 <header class="cabecera">
-  <div class="cabecera__txt"><h1 class="titulo">Deudas de clientes</h1><span class="sub">Lo que debe cada uno, día por día.</span></div>
+  <div class="cabecera__txt"><h1 class="titulo">Deudas de clientes</h1><span class="sub">Lo que debe cada uno, día por día, con el detalle de cada ticket.</span></div>
 </header>
 
 @if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
@@ -13,7 +13,7 @@
 <div class="dos">
   <section class="col" aria-label="Clientes">
     @for (x of lista(); track x.c!.id) {
-      <button type="button" class="lista-sel" [class.on]="x.c!.id === actual()?.c!.id" [attr.aria-pressed]="x.c!.id === actual()?.c!.id" (click)="sel.set(x.c!.id); pagando.set(false)">
+      <button type="button" class="lista-sel" [class.on]="x.c!.id === actual()?.c!.id" [attr.aria-pressed]="x.c!.id === actual()?.c!.id" (click)="elegirCliente(x.c!.id)">
         <app-avatar [nombre]="x.c!.nombre" [color]="x.c!.color" [tam]="38" />
         <span class="lista-sel__txt"><span class="lista-sel__nombre">{{ x.c!.nombre }}</span><span class="lista-sel__sub">{{ sub(x) }}</span></span>
         <span class="lista-sel__monto">{{ soles(x.debe) }}</span>
@@ -26,12 +26,33 @@
       <section #hoja class="tarjeta hoja">
         <span class="con-avatar"><app-avatar [nombre]="a.c!.nombre" [color]="a.c!.color" [tam]="40" /><strong class="hoja__nombre">{{ a.c!.nombre }}</strong></span>
         <div class="hoja__tabla">
-          <span class="hoja__th">DÍA</span><span class="hoja__th">DÓNDE</span><span class="hoja__th der">MONTO</span>
+          <div class="hoja__head">
+            <span class="hoja__th">DÍA</span><span class="hoja__th">DÓNDE</span><span class="hoja__th der">MONTO</span>
+          </div>
           @for (s of a.ss; track s.venta_id) {
-            <span>{{ diaCorto(s.fecha) }}</span><span class="muted">{{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span><strong class="der">{{ soles(s.debe) }}</strong>
+            <button type="button" class="hoja__fila" [class.on]="ticketSel() === s.venta_id" (click)="alternarTicket(s.venta_id)">
+              <span>{{ diaCorto(s.fecha) }}</span>
+              <span class="muted">{{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span>
+              <strong class="der">{{ soles(s.debe) }}</strong>
+            </button>
           }
         </div>
         <div class="total-rol"><span>Debe</span><span>{{ soles(a.debe) }}</span></div>
+
+        @if (ticketsVisibles().length) {
+          <div class="hoja__tickets">
+            <div class="hoja__tickets-cab">
+              <span class="hoja__th">{{ ticketSel() ? 'DETALLE DEL TICKET ELEGIDO' : 'DETALLE DE TICKETS' }}</span>
+              @if (ticketSel()) {
+                <button type="button" class="ver-todos-btn" (click)="ticketSel.set(null)">Ver todos</button>
+              }
+            </div>
+            @for (t of ticketsVisibles(); track t.ventaId) {
+              <app-ticket-mano [nombre]="a.c!.nombre" [color]="a.c!.color" [fecha]="t.fecha" [numero]="t.numero"
+                [grupos]="t.ticket.grupos" [totales]="t.ticket.totales" [estado]="t.ticket.estado" />
+            }
+          </div>
+        }
       </section>
       <div class="metodos">
         <button type="button" class="on" (click)="abrirPago()">Anotar pago</button>

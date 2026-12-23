@@ -414,20 +414,43 @@ export class CamalService {
     return (this.ok(r, 'cargar las ventas') as unknown as VentaCamal[]).map(numerizar) as VentaCamal[];
   }
 
-  async crearVentaCamal(fecha: string, clienteId: number, lineas: { producto_id: number; monto: number }[]): Promise<void> {
-    const total = lineas.reduce((a, l) => a + l.monto, 0);
+  async crearVentaCamal(
+    fecha: string,
+    clienteId: number,
+    lineas: { producto_id: number; descripcion?: string | null; kilos?: number | null; precio_kg?: number | null; monto: number }[],
+    extra: { pasaje?: number; total?: number; descuentos?: { texto: string; monto: number }[] } = {},
+  ): Promise<number> {
+    const pasaje = extra.pasaje ?? 0;
+    const descTotal = (extra.descuentos ?? []).reduce((a, d) => a + d.monto, 0);
+    const total = extra.total ?? Math.max(0, lineas.reduce((a, l) => a + l.monto, 0) + pasaje - descTotal);
     const v = this.ok(
       await this.sb
         .from('ventas')
-        .insert({ origen: 'camal', tipo: 'mayor', cliente_id: clienteId, fecha, total, pagado: 0, metodo: 'yape', check_especial: true })
+        .insert({ origen: 'camal', tipo: 'mayor', cliente_id: clienteId, fecha, pasaje, total, pagado: 0, metodo: 'yape', check_especial: true })
         .select('id')
         .single(),
       'guardar la venta',
     ) as { id: number };
-    this.ok(
-      await this.sb.from('venta_lineas').insert(lineas.map((l) => ({ ...l, venta_id: v.id }))),
-      'guardar la venta',
-    );
+    if (lineas.length) {
+      this.ok(
+        await this.sb.from('venta_lineas').insert(lineas.map((l) => ({
+          venta_id: v.id,
+          producto_id: l.producto_id,
+          descripcion: l.descripcion ?? null,
+          kilos: l.kilos ?? null,
+          precio_kg: l.precio_kg ?? null,
+          monto: l.monto,
+        }))),
+        'guardar la venta',
+      );
+    }
+    if (extra.descuentos?.length) {
+      this.ok(
+        await this.sb.from('venta_descuentos').insert(extra.descuentos.map((d) => ({ ...d, venta_id: v.id }))),
+        'guardar los descuentos',
+      );
+    }
+    return v.id;
   }
 }
 

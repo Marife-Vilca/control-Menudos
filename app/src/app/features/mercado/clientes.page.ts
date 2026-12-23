@@ -113,7 +113,7 @@ export class ClientesPage implements OnInit {
   private async cargar(): Promise<void> {
     try {
       const hoy = hoyISO();
-      const [c, s, v, m] = await Promise.all([this.api.clientes(), this.api.saldos(), this.api.ventas(inicioMes(hoy), hoy, { origen: 'mercado', tipo: 'mayor' }), this.api.mercados().catch(() => [])]);
+      const [c, s, v, m] = await Promise.all([this.api.clientes(), this.api.saldos(), this.api.ventas(inicioMes(hoy), hoy, { tipo: 'mayor' }), this.api.mercados().catch(() => [])]);
       this.clientes.set(c); this.saldos.set(s); this.ventasMes.set(v); this.mercados.set(m);
     } catch (e) { this.mostrar(e); }
   }

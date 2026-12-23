@@ -2,11 +2,11 @@ import { Component, OnInit, computed, inject, signal, viewChild } from '@angular
 import { Router, RouterLink } from '@angular/router';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { TicketManoComponent } from '../../shared/components/ticket-mano.component';
-import { ddmm, diaLargo, hoyISO } from '../../shared/fechas';
+import { ddmm, diaCorto, diaLargo, hoyISO } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
-import { leerNumero, plano } from '../../shared/numeros';
+import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
-import { ClienteM, MercadoService, Metodo } from './mercado.service';
+import { ClienteM, MercadoService, Metodo, Saldo } from './mercado.service';
 import { armarTicket } from './tickets';
 
 interface Linea { p: Producto; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
@@ -28,10 +28,12 @@ export class MayorPage implements OnInit {
   readonly clientes = signal<ClienteM[]>([]);
   readonly productos = signal<Producto[]>([]);
   readonly precios = signal<{ cliente_id: number; producto_id: number; precio: number }[]>([]);
+  readonly saldos = signal<Saldo[]>([]);
   readonly cli = signal<number | null>(null);
   readonly lineas = signal<Linea[]>([]);
   readonly pasaje = signal('0.00');
   readonly descs = signal<{ c: string; m: string }[]>([]);
+  readonly incluirAnterior = signal(true);
   readonly metodo = signal<Metodo>('no_pago');
   readonly pago = signal('');
   readonly numero = signal(1);
@@ -39,31 +41,49 @@ export class MayorPage implements OnInit {
   readonly guardando = signal(false);
 
   readonly cliente = computed(() => this.clientes().find((c) => c.id === this.cli()) ?? null);
+  readonly saldosCliente = computed(() => {
+    const id = this.cli();
+    if (!id) return [];
+    return this.saldos().filter((s) => s.cliente_id === id && s.debe > 0.004).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  });
+  readonly anteriorCliente = computed(() => this.saldosCliente().reduce((a, s) => a + s.debe, 0));
   readonly totalLinea = (l: Linea) => (l.modo === 'kilo' ? (leerNumero(l.kg) ?? 0) * (leerNumero(l.precio) ?? 0) : leerNumero(l.soles) ?? 0);
   readonly total = computed(() => this.lineas().reduce((a, l) => a + this.totalLinea(l), 0) + (leerNumero(this.pasaje()) ?? 0)
     - this.descs().reduce((a, d) => a + (leerNumero(d.m) ?? 0), 0));
   readonly pagado = computed(() => (this.metodo() === 'no_pago' ? 0 : this.pago() === '' ? this.total() : leerNumero(this.pago()) ?? 0));
   readonly ticket = computed(() => {
+    const anterior = this.incluirAnterior() ? this.anteriorCliente() : 0;
     const t = armarTicket([{
       pasaje: leerNumero(this.pasaje()) ?? 0,
       venta_lineas: this.lineas().map((l) => ({ producto_id: l.p.id, descripcion: l.p.nombre, kilos: leerNumero(l.kg), precio_kg: null, monto: this.totalLinea(l) })),
       venta_descuentos: this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0).map((d) => ({ texto: d.c, monto: leerNumero(d.m)! })),
-    }], { pagos: this.pagado() > 0 && this.pagado() < this.total() - 0.004 ? [{ txt: 'pagó', monto: this.pagado() }] : [], metodo: this.metodo() === 'yape' ? 'con Yape' : 'en efectivo' });
-    if (this.metodo() === 'no_pago') t.estado = { txt: 'Debe', sub: '', monto: this.total() };
+    }], {
+      anterior,
+      pagos: this.pagado() > 0 && this.pagado() < this.total() + anterior - 0.004 ? [{ txt: 'pagó', monto: this.pagado() }] : [],
+      metodo: this.metodo() === 'yape' ? 'con Yape' : 'en efectivo',
+    });
+    if (this.metodo() === 'no_pago') t.estado = { txt: 'Debe', sub: '', monto: t.debe };
     return t;
   });
   readonly nota = computed(() => this.metodo() === 'yape' ? 'El Yape queda pendiente hasta que Especial le ponga check.'
     : this.metodo() === 'efectivo' ? 'El efectivo entra a la caja de hoy.' : 'Todo queda como deuda con la fecha de hoy.');
   readonly ddmm = ddmm;
+  readonly diaCorto = diaCorto;
   readonly plano = plano;
+  readonly soles = soles;
+
+  debeCliente(id: number): number {
+    return this.saldos().filter((s) => s.cliente_id === id).reduce((a, s) => a + s.debe, 0);
+  }
 
   async ngOnInit(): Promise<void> {
     try {
-      const [c, p, pr, v] = await Promise.all([this.api.clientes(), this.api.productos(), this.api.preciosEspeciales(),
-        this.api.ventas(this.hoy, this.hoy, { origen: 'mercado', tipo: 'mayor' })]);
+      const [c, p, pr, v, s] = await Promise.all([this.api.clientes(), this.api.productos(), this.api.preciosEspeciales(),
+        this.api.ventas(this.hoy, this.hoy, { origen: 'mercado', tipo: 'mayor' }), this.api.saldos()]);
       this.clientes.set(c.filter((x) => x.activo));
       this.productos.set(p.filter((x) => x.activo));
       this.precios.set(pr);
+      this.saldos.set(s);
       this.numero.set(v.length + 1);
       if (this.clientes().length) this.elegir(this.clientes()[0]);
     } catch (e) { this.mostrar(e); }

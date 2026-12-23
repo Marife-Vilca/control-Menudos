@@ -12,7 +12,7 @@
         @for (c of clientes(); track c.id) {
           <button type="button" class="chip-cli" [class.on]="c.id === cli()" [attr.aria-pressed]="c.id === cli()" (click)="elegir(c)">
             <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="34" />
-            <span class="chip-cli__txt"><span>{{ c.nombre }}</span><small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}</small></span>
+            <span class="chip-cli__txt"><span>{{ c.nombre }}</span><small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}@if (debeCliente(c.id) > 0.004) { · debe {{ soles(debeCliente(c.id)) }} }</small></span>
           </button>
         } @empty { <p class="vacio">Agrega clientes en <a routerLink="/mercado/clientes">Clientes</a>.</p> }
       </div>
@@ -67,6 +67,23 @@
   <aside class="lado">
     <app-ticket-mano [nombre]="cliente()?.nombre ?? '—'" [color]="cliente()?.color ?? null" [fecha]="ddmm(hoy) + '/' + hoy.slice(0, 4)"
       [numero]="'VENTA #' + (numero() + '').padStart(3, '0')" [grupos]="ticket().grupos" [totales]="ticket().totales" [estado]="ticket().estado" />
+    @if (anteriorCliente() > 0.004) {
+      <section class="tarjeta anterior-box">
+        <label class="anterior-check">
+          <input type="checkbox" [checked]="incluirAnterior()" (change)="incluirAnterior.set($any($event.target).checked)" />
+          <span>Incluir anterior pendiente: <strong>{{ soles(anteriorCliente()) }}</strong></span>
+        </label>
+        <div class="anterior-lista">
+          @for (s of saldosCliente(); track s.venta_id) {
+            <div class="anterior-item">
+              <span>{{ diaCorto(s.fecha) }} · {{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span>
+              <strong>{{ soles(s.debe) }}</strong>
+            </div>
+          }
+        </div>
+        <span class="sub sub--chico">Solo se muestra en el ticket. Al guardar, no se duplica la deuda.</span>
+      </section>
+    }
     <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar ticket como imagen</button>
     <section class="tarjeta">
       <span class="etiqueta">¿Cómo pagó?</span>
