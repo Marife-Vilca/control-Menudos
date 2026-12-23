@@ -92,8 +92,13 @@ input {
 
 // ---- Celular: el dibujo arriba, más chico
 @media (max-width: 720px) {
-  .fondo { padding: 0; align-items: stretch; }
-  .tarjeta-login { grid-template-columns: 1fr; align-content: start; border-radius: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
+  .fondo { padding: 0; align-items: stretch; overflow-y: auto; }
+  // En el celular: logo y formulario juntos, en el centro de la pantalla.
+  .tarjeta-login {
+    display: flex; flex-direction: column; justify-content: center; gap: 8px;
+    border-radius: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; box-sizing: border-box;
+    padding: max(24px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom));
+  }
   .ola { display: none; }
   .dibujo { display: none; }
   .lema, .copy { display: none; }
@@ -101,6 +106,7 @@ input {
   .marca strong { color: #FFFFFF; }
   .marca small { color: #C9BEFF; }
   .logo { background: #C9BEFF; color: #1B1550; }
-  .der { padding: 20px 20px 32px; justify-content: flex-start; }
+  .izq { flex: none; }
+  .der { padding: 12px 20px 8px; justify-content: flex-start; flex: none; }
   h1 { font-size: 36px; }
 }

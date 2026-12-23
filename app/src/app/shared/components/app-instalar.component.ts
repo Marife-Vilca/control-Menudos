@@ -45,7 +45,7 @@ const OCULTO = 'vc_instalar_oculto';
   `,
 })
 export class AppInstalarComponent {
-  private readonly sw = inject(SwUpdate);
+  private readonly sw = inject(SwUpdate, { optional: true });
   readonly evento = signal<EventoInstalar | null>(null);
   readonly nueva = signal(false);
   readonly oculto = signal(localStorage.getItem(OCULTO) === '1');
@@ -61,11 +61,12 @@ export class AppInstalarComponent {
     addEventListener('appinstalled', instalada);
     inject(DestroyRef).onDestroy(() => { removeEventListener('beforeinstallprompt', guardar); removeEventListener('appinstalled', instalada); });
 
-    if (this.sw.isEnabled) {
-      this.sw.versionUpdates.pipe(filter((e): e is VersionReadyEvent => e.type === 'VERSION_READY')).subscribe(() => this.nueva.set(true));
-      this.sw.unrecoverable.subscribe(() => location.reload());
+    const sw = this.sw;
+    if (sw?.isEnabled) {
+      sw.versionUpdates.pipe(filter((e): e is VersionReadyEvent => e.type === 'VERSION_READY')).subscribe(() => this.nueva.set(true));
+      sw.unrecoverable.subscribe(() => location.reload());
       // Revisar si hay versión nueva al abrir y cada 30 minutos.
-      const revisar = () => this.sw.checkForUpdate().catch(() => undefined);
+      const revisar = () => sw.checkForUpdate().catch(() => undefined);
       revisar();
       const t = setInterval(revisar, 30 * 60 * 1000);
       inject(DestroyRef).onDestroy(() => clearInterval(t));
@@ -80,5 +81,5 @@ export class AppInstalarComponent {
     this.evento.set(null);
   }
   ocultar(): void { localStorage.setItem(OCULTO, '1'); this.oculto.set(true); }
-  actualizar(): void { this.sw.activateUpdate().finally(() => location.reload()); }
+  actualizar(): void { if (this.sw) this.sw.activateUpdate().finally(() => location.reload()); else location.reload(); }
 }
