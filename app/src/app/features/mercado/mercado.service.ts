@@ -31,6 +31,8 @@ export interface Venta {
   cliente_id: number | null;
   fecha: string;
   pasaje: number;
+  anterior?: number;
+  reemplazada_por?: number | null;
   total: number;
   pagado: number;
   metodo: Metodo;
@@ -40,7 +42,17 @@ export interface Venta {
   venta_descuentos: Descuento[];
 }
 
-export interface Saldo { venta_id: number; cliente_id: number | null; fecha: string; total: number; pagado_total: number; debe: number; origen: string }
+export interface Saldo {
+  venta_id: number;
+  cliente_id: number | null;
+  fecha: string;
+  total: number;
+  anterior?: number;
+  reemplazada_por?: number | null;
+  pagado_total: number;
+  debe: number;
+  origen: string;
+}
 export interface PagoCliente { id: number; cliente_id: number; venta_id: number | null; fecha: string; monto: number; metodo: string }
 
 export interface ProveedorM { id: number; nombre: string; activo: boolean }
@@ -141,8 +153,10 @@ export class MercadoService {
   }
 
   // ---------- Ventas
-  async ventas(desde: string, hasta: string, filtro: { origen?: string; tipo?: string; cliente?: number } = {}): Promise<Venta[]> {
-    let q = this.sb.from('ventas').select(VENTA).gte('fecha', desde).lte('fecha', hasta).order('created_at');
+  async ventas(desde: string | null, hasta: string | null, filtro: { origen?: string; tipo?: string; cliente?: number } = {}): Promise<Venta[]> {
+    let q = this.sb.from('ventas').select(VENTA).order('created_at');
+    if (desde) q = q.gte('fecha', desde);
+    if (hasta) q = q.lte('fecha', hasta);
     if (filtro.origen) q = q.eq('origen', filtro.origen);
     if (filtro.tipo) q = q.eq('tipo', filtro.tipo);
     if (filtro.cliente) q = q.eq('cliente_id', filtro.cliente);

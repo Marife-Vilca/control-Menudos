@@ -47,17 +47,29 @@ export class EspecialService {
     }
   }
   async ventasCamalPorCobrar(desde: string) {
-    const r = await this.sb.from('ventas').select('id, fecha, cliente_id, total, cobrado, created_at').eq('origen', 'camal')
+    const r = await this.sb.from('ventas').select('id, fecha, cliente_id, total, anterior, cobrado, reemplazada_por, created_at').eq('origen', 'camal')
       .or(`cobrado.eq.false,fecha.gte.${desde}`).order('created_at', { ascending: false });
-    return this.ok<{ id: number; fecha: string; cliente_id: number | null; total: number; cobrado: boolean }[]>(r, 'cargar ventas del camal');
+    return this.ok<{
+      id: number;
+      fecha: string;
+      cliente_id: number | null;
+      total: number;
+      anterior?: number;
+      cobrado: boolean;
+      reemplazada_por?: number | null;
+    }[]>(r, 'cargar ventas del camal');
   }
   async marcarCobrado(id: number): Promise<void> {
     this.ok(await this.sb.from('ventas').update({ cobrado: true }).eq('id', id), 'marcar cobrado');
   }
-  /** Anota una parte (o todo) de lo que pagó un cliente del camal. Devuelve lo que queda debiendo. */
-  async cobrarCamal(ventaId: number, monto: number): Promise<number> {
-    const r = await this.sb.rpc('cobrar_venta_camal', { p_venta: ventaId, p_monto: monto });
-    if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Falta correr la migración 0013_cobros_camal.sql en Supabase.' : r.error.message);
+  /** Anota una parte (o todo) de lo que pagó un cliente del camal (Yape o Efectivo). Devuelve lo que queda debiendo. */
+  async cobrarCamal(ventaId: number, monto: number, metodo: 'yape' | 'efectivo' = 'yape'): Promise<number> {
+    const r = await this.sb.rpc('cobrar_venta_camal', { p_venta: ventaId, p_monto: monto, p_metodo: metodo });
+    if (r.error) {
+      throw new Error(/function|schema cache/i.test(r.error.message)
+        ? 'Falta correr la migración 0018_camal_rollover_y_cobros.sql en Supabase.'
+        : r.error.message);
+    }
     return Number(r.data);
   }
   async notificaciones(desde: string): Promise<NotificacionYape[]> {
@@ -75,9 +87,9 @@ export class EspecialService {
   async ignorarNotificacion(id: number): Promise<void> {
     this.ok(await this.sb.from('yape_notificaciones').update({ estado: 'ignorada' }).eq('id', id), 'guardar');
   }
-  async pagosDeVentas(ids: number[]): Promise<{ venta_id: number; fecha: string; monto: number }[]> {
+  async pagosDeVentas(ids: number[]): Promise<{ venta_id: number; fecha: string; monto: number; metodo: string }[]> {
     if (!ids.length) return [];
-    const r = await this.sb.from('pagos_clientes').select('venta_id, fecha, monto, created_at').in('venta_id', ids).order('created_at');
+    const r = await this.sb.from('pagos_clientes').select('venta_id, fecha, monto, metodo, created_at').in('venta_id', ids).order('created_at');
     return this.ok(r, 'cargar los pagos');
   }
 

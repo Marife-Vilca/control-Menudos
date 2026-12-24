@@ -32,7 +32,7 @@
           @for (s of a.ss; track s.venta_id) {
             <button type="button" class="hoja__fila" [class.on]="ticketSel() === s.venta_id" (click)="alternarTicket(s.venta_id)">
               <span>{{ diaCorto(s.fecha) }}</span>
-              <span class="muted">{{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span>
+              <span class="muted">{{ s.origen === 'camal' ? (vencioCamal(s) ? 'Camal (vencida)' : 'Camal') : 'Mercado' }}</span>
               <strong class="der">{{ soles(s.debe) }}</strong>
             </button>
           }
@@ -55,9 +55,14 @@
         }
       </section>
       <div class="metodos">
-        <button type="button" class="on" (click)="abrirPago()">Anotar pago</button>
+        @if (pagables().length) {
+          <button type="button" class="on" (click)="abrirPago()">Anotar pago</button>
+        }
         <button type="button" (click)="imagen()">Cuenta en imagen</button>
       </div>
+      @if (!pagables().length && a.ss.length) {
+        <p class="aviso-arena">Las cuentas vencidas del camal ya no se pagan aquí; se sumarán como saldo anterior en el próximo día de camal.</p>
+      }
       @if (pagando()) {
         <section class="tarjeta">
           <div class="ln__campos"><span>Pagó S/</span><input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="monto()" (input)="monto.set(val($event))" /></div>

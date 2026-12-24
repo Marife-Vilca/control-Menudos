@@ -39,7 +39,9 @@
         [grupos]="a.ticket.grupos" [totales]="a.ticket.totales" [estado]="a.ticket.estado" />
       <div class="metodos">
         <button type="button" (click)="imagen()">Guardar como imagen</button>
-        <button type="button" class="on" (click)="abrirPago()">Registrar pago</button>
+        @if (a.pagable !== false) {
+          <button type="button" class="on" (click)="abrirPago()">Registrar pago</button>
+        }
       </div>
       @if (pagando()) {
         <section class="tarjeta">

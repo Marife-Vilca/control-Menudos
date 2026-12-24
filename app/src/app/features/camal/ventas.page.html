@@ -1,7 +1,7 @@
 <header class="cabecera">
   <div class="cabecera__txt">
     <h1 class="titulo">Ventas</h1>
-    <span class="sub">Se paga por Yape a Especial · ella da el check</span>
+    <span class="sub">Solo en soles · se paga por Yape o Efectivo a Especial hasta el día siguiente</span>
   </div>
 </header>
 
@@ -10,16 +10,24 @@
 
 <section class="kpi-grid">
   <div class="kpi kpi--rol"><span class="kpi__label">Vendido esta semana</span><span class="kpi__valor">{{ soles(kpis().vendido) }}</span></div>
-  <div class="kpi kpi--arena"><span class="kpi__label">Esperando check</span><span class="kpi__valor">{{ soles(kpis().esperando) }}</span><span class="kpi__sub">{{ kpis().nEsperando }} cuenta{{ kpis().nEsperando === 1 ? '' : 's' }}</span></div>
-  <div class="kpi"><span class="kpi__label">Cobrado ✓</span><span class="kpi__valor">{{ soles(kpis().cobrado) }}</span></div>
+  <div class="kpi kpi--arena"><span class="kpi__label">Por cobrar (camal)</span><span class="kpi__valor">{{ soles(kpis().esperando) }}</span><span class="kpi__sub">{{ kpis().nEsperando }} cuenta{{ kpis().nEsperando === 1 ? '' : 's' }}</span></div>
+  <div class="kpi"><span class="kpi__label">Cobrado esta semana ✓</span><span class="kpi__valor">{{ soles(kpis().cobrado) }}</span></div>
 </section>
+
+@if (editandoId(); as eid) {
+  <div class="edit-banner" role="status">
+    <span>Editando ticket <strong>#{{ eid }}</strong> · {{ cliente()?.nombre ?? 'Cliente' }} · {{ diaCorto(fecha()) }}</span>
+    <button type="button" class="btn btn--chico btn--borde" (click)="cancelarEdicion()">Cancelar edición</button>
+  </div>
+}
 
 <div class="dos">
   <div class="col">
     <section class="tarjeta">
-      <div class="fila-paso">
+      <div class="fila-paso fila-paso--wrap">
         <span class="paso">1</span>
-        <h2 class="paso__titulo">Cliente</h2>
+        <h2 class="paso__titulo">Cliente y fecha</h2>
+        <input type="date" class="fecha-venta" aria-label="Fecha de la venta" [value]="fecha()" (change)="fecha.set(val($event) || hoy)" />
         <button type="button" class="enlace-btn" (click)="nuevoCli.set(!nuevoCli())">+ Nuevo</button>
       </div>
       <div class="chips">
@@ -28,7 +36,7 @@
             <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="34" />
             <span class="chip-cli__txt">
               <span>{{ c.nombre }}</span>
-              <small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}@if (debeCliente(c.id) > 0.004) { · debe {{ soles(debeCliente(c.id)) }} }</small>
+              <small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}@if (debeCamalCliente(c.id) > 0.004) { · debe {{ soles(debeCamalCliente(c.id)) }} }</small>
             </span>
           </button>
         } @empty {
@@ -57,9 +65,9 @@
       @for (l of lineas(); track $index; let i = $index) {
         <div class="ln">
           <div class="ln__campos">
-            <span class="ln__nombre">{{ l.p.nombre }}</span>
+            <span class="ln__nombre">{{ l.nombre }}</span>
             <span>S/</span>
-            <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" [attr.aria-label]="'Monto en soles de ' + l.p.nombre" [value]="l.soles" (input)="cambiar(i, $event)" />
+            <input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" [attr.aria-label]="'Monto en soles de ' + l.nombre" [value]="l.soles" (input)="cambiar(i, $event)" />
             <button type="button" class="mini-btn" aria-label="Quitar" (click)="quitar(i)">✕</button>
           </div>
         </div>
@@ -70,15 +78,9 @@
       </div>
       <div class="extra extra--col">
         <div class="extra__fila">
-          <span class="extra__txt">+ Anterior</span>
+          <span class="extra__txt">+ Anterior {{ editandoId() ? '(en este ticket)' : '(manual / deuda inicial)' }}</span>
           <span>S/</span><input class="ln-in ln-in--chico" inputmode="decimal" placeholder="0.00" aria-label="Saldo anterior" [value]="anteriorManual()" (input)="anteriorManual.set(val($event))" />
         </div>
-        @if (anteriorManualNum() > 0.004) {
-          <label class="anterior-check anterior-check--chico">
-            <input type="checkbox" [checked]="guardarAnterior()" (change)="guardarAnterior.set($any($event.target).checked)" />
-            <span>Guardar también como deuda inicial del cliente</span>
-          </label>
-        }
       </div>
       <div class="extra extra--col">
         <div class="extra__fila">
@@ -98,43 +100,55 @@
 
   <aside class="lado">
     <app-ticket-mano #ticketNuevo [nombre]="cliente()?.nombre ?? '—'" [color]="cliente()?.color ?? null"
-      [fecha]="ddmm(hoy) + '/' + hoy.slice(0, 4)"
-      [numero]="'CAMAL · VENTA #' + (numero() + '').padStart(3, '0')"
+      [fecha]="ddmm(fecha()) + '/' + fecha().slice(0, 4)"
+      [numero]="editandoId() ? ('CAMAL · EDITANDO #' + (editandoId() + '').padStart(3, '0')) : ('CAMAL · VENTA #' + (numero() + '').padStart(3, '0'))"
       [grupos]="ticket().grupos" [totales]="ticket().totales" [estado]="ticket().estado" />
 
-    @if (anteriorCliente() > 0.004) {
+    @if (!editandoId() && anteriorCamalCliente() > 0.004) {
       <section class="tarjeta anterior-box">
         <label class="anterior-check">
           <input type="checkbox" [checked]="incluirAnterior()" (change)="incluirAnterior.set($any($event.target).checked)" />
-          <span>Incluir anterior pendiente: <strong>{{ soles(anteriorCliente()) }}</strong></span>
+          <span>Sumar anterior del Camal: <strong>{{ soles(anteriorCamalCliente()) }}</strong></span>
         </label>
         <div class="anterior-lista">
-          @for (s of saldosCliente(); track s.venta_id) {
+          @for (s of saldosCamalCliente(); track s.venta_id) {
             <div class="anterior-item">
-              <span>{{ diaCorto(s.fecha) }} · {{ s.origen === 'camal' ? 'Camal' : 'Mercado' }}</span>
+              <span>{{ diaCorto(s.fecha) }} · Ticket #{{ s.venta_id }}</span>
               <strong>{{ soles(s.debe) }}</strong>
             </div>
           }
         </div>
-        <span class="sub sub--chico">Solo se muestra en el ticket. Al guardar, no se duplica la deuda.</span>
+        <span class="sub sub--chico">Al guardar, esas cuentas pasan a este ticket y ya no se cobran por separado en Especial.</span>
       </section>
     }
 
     <button type="button" class="btn btn--borde btn--ancho" (click)="imagen()">Guardar ticket como imagen</button>
     <section class="tarjeta">
-      <span class="sub sub--chico">Se paga por Yape a Especial · ella da el check. El ticket queda asociado a la cuenta del cliente en Mercado y Especial.</span>
+      <span class="sub sub--chico">
+        @if (editandoId()) {
+          Se actualizan los productos, montos y fecha de este ticket.
+        } @else {
+          Se envía a Especial con plazo hasta el {{ diaCorto(sumarDias(fecha(), 1)) }} (Yape o Efectivo).
+        }
+      </span>
       <button type="button" class="btn btn--sombra btn--ancho" [disabled]="enviando() || !puedeEnviar()" (click)="enviar()">
-        {{ enviando() ? 'Enviando…' : 'Enviar a Especial' }}
+        {{ enviando() ? 'Guardando…' : editandoId() ? 'Guardar cambios del ticket' : 'Enviar a Especial' }}
       </button>
+      @if (editandoId()) {
+        <button type="button" class="btn btn--borde btn--ancho" (click)="cancelarEdicion()">Cancelar edición</button>
+      }
     </section>
   </aside>
 </div>
 
 @if (preview(); as pv) {
-  <div class="modal-fondo" role="dialog" aria-label="Ticket enviado" (click)="preview.set(null)">
+  <div class="modal-fondo" role="dialog" aria-label="Ticket" (click)="preview.set(null)">
     <div class="modal-caja" (click)="$event.stopPropagation()">
       <app-ticket-mano #ticketPrev [nombre]="pv.nombre" [color]="pv.color" [fecha]="pv.fecha" [numero]="pv.numero"
         [grupos]="pv.ticket.grupos" [totales]="pv.ticket.totales" [estado]="pv.ticket.estado" />
+      @if (pv.nota) {
+        <p class="aviso-arena">{{ pv.nota }}</p>
+      }
       <div class="metodos">
         <button type="button" (click)="imagenPreview()">Guardar como imagen</button>
         <button type="button" class="on" (click)="preview.set(null)">Cerrar</button>
@@ -144,21 +158,58 @@
 }
 
 <section class="tarjeta">
-  <h2>Cuentas enviadas</h2>
-  @for (v of ventas(); track v.id) {
-    <div class="enviada">
-      <span class="con-avatar"><app-avatar [nombre]="nombreCli(v.cliente_id)" [color]="colorCli(v.cliente_id)" [tam]="30" />{{ nombreCli(v.cliente_id) }}</span>
+  <div class="fila-tarjeta">
+    <h2>Historial de tickets</h2>
+    <div class="segmentado segmentado--gris segmentado--mini" role="tablist" aria-label="Periodo">
+      <button type="button" role="tab" [class.on]="rangoModo() === 'semana'" (click)="ponerRango('semana')">Esta semana</button>
+      <button type="button" role="tab" [class.on]="rangoModo() === 'mes'" (click)="ponerRango('mes')">Este mes</button>
+      <button type="button" role="tab" [class.on]="rangoModo() === 'todo'" (click)="ponerRango('todo')">Todo</button>
+    </div>
+  </div>
+
+  <div class="filtros">
+    <label class="campo campo--chico">Desde<input type="date" [value]="filtroDesde()" (change)="cambiarFiltroDesde(val($event))" /></label>
+    <label class="campo campo--chico">Hasta<input type="date" [value]="filtroHasta()" (change)="cambiarFiltroHasta(val($event))" /></label>
+    <label class="campo campo--chico">Cliente
+      <select [value]="filtroCli() ?? ''" (change)="filtroCli.set(val($event) ? +val($event) : null)">
+        <option value="">Todos los clientes</option>
+        @for (c of clientesTodos(); track c.id) {
+          <option [value]="c.id">{{ c.nombre }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @for (v of ventasFiltradas(); track v.id) {
+    <div class="enviada" [class.enviada--reemplazada]="!!v.reemplazada_por">
+      <span class="con-avatar">
+        <app-avatar [nombre]="nombreCli(v.cliente_id)" [color]="colorCli(v.cliente_id)" [tam]="30" />
+        <span class="enviada__cli">
+          <strong>{{ nombreCli(v.cliente_id) }}</strong>
+          <small class="muted">#{{ v.id }}</small>
+        </span>
+      </span>
       <span class="muted">{{ diaCorto(v.fecha) }}</span>
       <span class="enviada__monto">
-        <strong>{{ soles(v.total) }}</strong>
-        @if (!v.cobrado && debeVenta(v.id) < v.total - 0.004 && debeVenta(v.id) > 0.004) {
+        <strong>{{ soles(totalTicket(v)) }}</strong>
+        @if ((v.anterior ?? 0) > 0.004) {
+          <small class="muted">venta {{ soles(v.total) }} + ant {{ soles(v.anterior ?? 0) }}</small>
+        }
+        @if (!v.cobrado && !v.reemplazada_por && debeVenta(v.id) < totalTicket(v) - 0.004 && debeVenta(v.id) > 0.004) {
           <small class="muted">debe {{ soles(debeVenta(v.id)) }}</small>
         }
       </span>
-      <span class="chip" [class.chip--arena]="!v.cobrado">{{ v.cobrado ? '✓ Cobrado' : 'Esperando check' }}</span>
-      <button type="button" class="btn btn--chico btn--borde" (click)="verTicket(v)">Ver ticket</button>
+      <span class="chip" [class.chip--arena]="!v.cobrado && !v.reemplazada_por" [class.chip--gris]="!!v.reemplazada_por">
+        {{ estadoTxt(v) }}
+      </span>
+      <div class="enviada__acciones">
+        <button type="button" class="btn btn--chico btn--borde" (click)="verTicket(v)">Ver</button>
+        @if (!v.reemplazada_por) {
+          <button type="button" class="btn btn--chico" (click)="editarTicket(v)">Editar</button>
+        }
+      </div>
     </div>
   } @empty {
-    <p class="vacio">Todavía no hay cuentas esta semana.</p>
+    <p class="vacio">No hay tickets del camal con esos filtros.</p>
   }
 </section>

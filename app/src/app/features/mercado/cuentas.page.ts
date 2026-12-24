@@ -20,6 +20,7 @@ interface Item {
   ticket: ReturnType<typeof armarTicket>;
   numero: string;
   fecha: string;
+  pagable?: boolean;
   pagar: { tipo: 'cliente'; clienteId: number; ventaId: number | null } | { tipo: 'prov'; proveedorId: number };
 }
 
@@ -93,28 +94,30 @@ export class CuentasPage implements OnInit {
         listaVentas = this.todasVentas().filter((v) => v.tipo === 'mayor' && (v.fecha === this.hoy || idsPendientes.has(v.id)));
       }
 
-      const contFecha = new Map<string, number>();
       return listaVentas.map((v): Item => {
         const c = this.cli(v.cliente_id);
-        const idx = (contFecha.get(v.fecha) ?? 0) + 1;
-        contFecha.set(v.fecha, idx);
         const origenTxt = v.origen === 'camal' ? 'Camal' : 'Mercado';
         const pagos = this.pagosVentas().filter((p) => p.venta_id === v.id);
         const pagosT = [
           ...(v.pagado > 0 ? [{ txt: 'pagó', monto: v.pagado }] : []),
           ...pagos.map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto })),
         ];
-        // Anterior: lo que el mismo cliente aún debe de otras ventas anteriores a esta.
-        const anterior = v.cliente_id
-          ? this.saldos()
-            .filter((s) => s.cliente_id === v.cliente_id && s.venta_id !== v.id && s.fecha <= v.fecha && (s.fecha < v.fecha || s.venta_id < v.id))
-            .reduce((a, s) => a + s.debe, 0)
-          : 0;
+        // En el camal, el "anterior" ya está guardado en v.anterior (no se suma otra vez).
+        // En el mercado, se muestra lo que el cliente aún debe de otras ventas anteriores.
+        const anterior = v.origen === 'camal'
+          ? (v.anterior ?? 0)
+          : v.cliente_id
+            ? this.saldos()
+              .filter((s) => s.cliente_id === v.cliente_id && s.venta_id !== v.id && s.fecha <= v.fecha && (s.fecha < v.fecha || s.venta_id < v.id))
+              .reduce((a, s) => a + s.debe, 0)
+            : 0;
         const metodo = v.metodo === 'yape' ? 'con Yape' : v.metodo === 'efectivo' ? 'en efectivo' : '';
-        const numero = `${origenTxt.toUpperCase()} · #${String(idx).padStart(3, '0')} · ${this.hora(v)}`;
+        const numero = `${origenTxt.toUpperCase()} · #${String(v.id).padStart(3, '0')} · ${this.hora(v)}`;
         const tk = armarTicket([v], { anterior, pagos: pagosT, metodo });
         const saldoVenta = this.saldos().find((s) => s.venta_id === v.id)?.debe ?? 0;
-        const sub = `${diaCorto(v.fecha)}${saldoVenta > 0.004 ? ' · debe ' + soles(saldoVenta) : ' · pagado'}`;
+        const sub = v.reemplazada_por
+          ? `${diaCorto(v.fecha)} · pasada al #${v.reemplazada_por}`
+          : `${diaCorto(v.fecha)}${saldoVenta > 0.004 ? ' · debe ' + soles(saldoVenta) : ' · pagado'}`;
         return {
           clave: 'v' + v.id,
           nombre: c?.nombre ?? 'Cliente',
@@ -123,8 +126,9 @@ export class CuentasPage implements OnInit {
           numero,
           fecha: `${ddmm(v.fecha)}/${v.fecha.slice(0, 4)}`,
           sub,
-          monto: v.total,
+          monto: v.total + (v.origen === 'camal' ? (v.anterior ?? 0) : 0),
           ticket: tk,
+          pagable: !v.reemplazada_por,
           pagar: { tipo: 'cliente' as const, clienteId: v.cliente_id!, ventaId: v.id },
         };
       }).reverse();
@@ -134,7 +138,9 @@ export class CuentasPage implements OnInit {
       const lista = this.clientes().filter((c) => c.paga === 'semana' && (!fc || c.id === fc));
       return lista.map((c): Item | null => {
         const vs = this.ventasSemana().filter((v) => v.cliente_id === c.id && v.tipo === 'mayor');
-        const anterior = this.saldos().filter((s) => s.cliente_id === c.id && s.fecha < this.lunes).reduce((a, s) => a + s.debe, 0);
+        const antSaldos = this.saldos().filter((s) => s.cliente_id === c.id && s.fecha < this.lunes).reduce((a, s) => a + s.debe, 0);
+        const antCamal = vs.filter((v) => v.origen === 'camal').reduce((a, v) => a + (v.anterior ?? 0), 0);
+        const anterior = antSaldos + antCamal;
         if (!vs.length && anterior <= 0) return null;
         const idsVs = new Set(vs.map((v) => v.id));
         const pagos = [

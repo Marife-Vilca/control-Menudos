@@ -1,11 +1,35 @@
 .enlace-btn {
   background: none; border: 0; padding: 0; font-size: 14px; font-weight: 700; color: var(--cd); cursor: pointer; font-family: inherit;
 }
+.fila-paso--wrap { flex-wrap: wrap; }
+.fecha-venta {
+  min-height: 38px; padding: 0 10px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #FFFFFF; font-size: 13px; font-weight: 700; font-family: inherit; color: #1B1F33;
+}
+.edit-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px; border-radius: 16px; background: #FFF4DD; border: 1.5px solid #E5C17A; color: #6B4D14;
+  font-size: 14px;
+}
+.filtros {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+}
+.campo--chico {
+  flex: 1 1 140px; font-size: 12px; font-weight: 700; color: #5B6178;
+  input, select {
+    min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: #FFFFFF; font-size: 14px; font-weight: 600; font-family: inherit; color: #1B1F33;
+  }
+}
 .enviada {
   display: grid; grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F8;
   font-size: 14px; font-weight: 600;
+  &--reemplazada { opacity: 0.7; }
+  &__cli { display: flex; flex-direction: column; line-height: 1.2; small { font-size: 11px; } }
   &__monto { display: flex; flex-direction: column; align-items: flex-end; small { font-size: 11px; } }
+  &__acciones { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 }
+.chip--gris { background: #EEF1F8 !important; color: #5B6178 !important; }
 .modal-fondo {
   position: fixed; inset: 0; background: rgba(20, 24, 40, 0.48); z-index: 60;
   display: flex; align-items: center; justify-content: center; padding: 18px; overflow-y: auto;
@@ -13,4 +37,7 @@
 .modal-caja {
   width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px;
 }
-@media (max-width: 720px) { .enviada { grid-template-columns: 1fr auto; } }
+@media (max-width: 720px) {
+  .enviada { grid-template-columns: 1fr auto; }
+  .enviada__acciones { grid-column: 1 / -1; justify-content: flex-start; }
+}

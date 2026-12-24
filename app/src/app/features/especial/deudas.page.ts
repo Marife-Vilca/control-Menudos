@@ -54,6 +54,14 @@ export class DeudasPage implements OnInit {
   readonly total = computed(() => this.lista().reduce((a, x) => a + x.debe, 0));
   readonly cobrado = computed(() => this.pagos().reduce((a, p) => a + p.monto, 0));
 
+  vencioCamal(s: Saldo): boolean { return s.origen === 'camal' && this.hoy > sumarDias(s.fecha, 1); }
+
+  readonly pagables = computed(() => {
+    const a = this.actual();
+    if (!a) return [];
+    return a.ss.filter((s) => !this.vencioCamal(s));
+  });
+
   readonly ticketsVisibles = computed<TicketDetalle[]>(() => {
     const a = this.actual();
     if (!a) return [];
@@ -64,7 +72,7 @@ export class DeudasPage implements OnInit {
       if (!v) return null;
       const pagos = [
         ...(v.pagado > 0 ? [{ txt: 'pagó', monto: v.pagado }] : []),
-        ...this.pagosVentas().filter((p) => p.venta_id === v.id).map((p) => ({ txt: 'pagó ' + ddmm(p.fecha), monto: p.monto })),
+        ...this.pagosVentas().filter((p) => p.venta_id === v.id).map((p) => ({ txt: `pagó ${ddmm(p.fecha)} (${p.metodo === 'efectivo' ? 'efec.' : 'Yape'})`, monto: p.monto })),
       ];
       const origenTxt = v.origen === 'camal' ? 'CAMAL' : 'MERCADO';
       const metodo = v.metodo === 'yape' ? 'con Yape' : v.metodo === 'efectivo' ? 'en efectivo' : '';
@@ -72,7 +80,7 @@ export class DeudasPage implements OnInit {
         ventaId: v.id,
         fecha: `${ddmm(v.fecha)}/${v.fecha.slice(0, 4)}`,
         numero: `${origenTxt} · VENTA #${String(v.id).padStart(3, '0')}`,
-        ticket: armarTicket([v], { pagos, metodo }),
+        ticket: armarTicket([v], { anterior: v.anterior ?? 0, pagos, metodo }),
       };
     }).filter((x): x is TicketDetalle => !!x);
   });
@@ -94,16 +102,21 @@ export class DeudasPage implements OnInit {
     this.ticketSel.set(this.ticketSel() === ventaId ? null : ventaId);
   }
 
-  abrirPago(): void { this.monto.set(this.actual()?.debe.toFixed(2) ?? ''); this.pagando.set(!this.pagando()); }
+  abrirPago(): void {
+    const totalPagable = this.pagables().reduce((a, s) => a + s.debe, 0);
+    this.monto.set(totalPagable > 0 ? totalPagable.toFixed(2) : '');
+    this.pagando.set(!this.pagando());
+  }
 
   async pagar(): Promise<void> {
     const a = this.actual();
+    const ss = this.pagables();
     const m = leerNumero(this.monto());
-    if (!a || !m || m <= 0) return this.error.set('Escribe cuánto pagó.');
+    if (!a || !ss.length || !m || m <= 0) return this.error.set('Escribe cuánto pagó.');
     this.error.set(null);
     try {
       let resto = m;
-      for (const s of a.ss) {
+      for (const s of ss) {
         if (resto <= 0.004) break;
         const parte = Math.min(resto, s.debe);
         await this.api.registrarPago({ cliente_id: a.c!.id, venta_id: s.venta_id, fecha: this.hoy, monto: Math.round(parte * 100) / 100, metodo: this.metodo() });

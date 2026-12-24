@@ -20,22 +20,24 @@ export class YapesPage implements OnInit {
   readonly yapes = signal<Yape[]>([]);
   readonly clientes = signal<ClienteM[]>([]);
   readonly saldos = signal<Saldo[]>([]);
-  readonly camal = signal<{ id: number; fecha: string; cliente_id: number | null; total: number; cobrado: boolean }[]>([]);
+  readonly camal = signal<{ id: number; fecha: string; cliente_id: number | null; total: number; anterior?: number; cobrado: boolean; reemplazada_por?: number | null }[]>([]);
   readonly asignado = signal<Record<number, number>>({});
   readonly error = signal<string | null>(null);
   readonly aviso = signal<string | null>(null);
   readonly notifs = signal<NotificacionYape[]>([]);
   /** Yapes del celular que no se pudieron unir con una venta. */
   readonly sueltas = computed(() => this.notifs().filter((n) => n.estado === 'nueva'));
-  readonly pagos = signal<{ venta_id: number; fecha: string; monto: number }[]>([]);
+  readonly pagos = signal<{ venta_id: number; fecha: string; monto: number; metodo: string }[]>([]);
   readonly montos = signal<Record<number, string>>({});
+  readonly metodosCamal = signal<Record<number, 'yape' | 'efectivo'>>({});
   readonly cobrando = signal<number | null>(null);
   readonly plano = plano;
   readonly soles = soles;
   readonly diaCorto = diaCorto;
 
   readonly pend = computed(() => this.yapes().filter((y) => !y.confirmado));
-  readonly kPend = computed(() => this.pend().reduce((a, y) => a + y.monto, 0) + this.camal().filter((c) => !c.cobrado).reduce((a, c) => a + this.debeCamal(c.id), 0));
+  readonly camalActivas = computed(() => this.camal().filter((c) => this.puedeCobrar(c)));
+  readonly kPend = computed(() => this.pend().reduce((a, y) => a + y.monto, 0) + this.camalActivas().reduce((a, c) => a + this.debeCamal(c.id), 0));
   readonly kOk = computed(() => this.yapes().filter((y) => y.confirmado && y.fecha === this.hoy).reduce((a, y) => a + y.monto, 0));
 
   cliente(id: number | null): ClienteM | undefined { return this.clientes().find((c) => c.id === id); }
@@ -77,22 +79,32 @@ export class YapesPage implements OnInit {
     } catch (e) { this.mostrar(e); }
   }
 
-  /** Lo que todavía debe cada venta del camal (lo que llegó se resta). */
+  /** Helpers de las ventas del camal. */
+  totalCamal(c: { total: number; anterior?: number }): number { return c.total + (c.anterior ?? 0); }
+  limitePago(c: { fecha: string }): string { return sumarDias(c.fecha, 1); }
+  vencio(c: { fecha: string }): boolean { return this.hoy > this.limitePago(c); }
+  puedeCobrar(c: { fecha: string; cobrado: boolean; reemplazada_por?: number | null }): boolean {
+    return !c.cobrado && !c.reemplazada_por && !this.vencio(c);
+  }
   debeCamal(id: number): number { return this.saldos().find((s) => s.venta_id === id)?.debe ?? 0; }
   pagosCamal(id: number) { return this.pagos().filter((p) => p.venta_id === id); }
   montoCamal(id: number): string { return this.montos()[id] ?? plano(this.debeCamal(id)); }
+  metodoCamal(id: number): 'yape' | 'efectivo' { return this.metodosCamal()[id] ?? 'yape'; }
+  ponerMetodoCamal(id: number, m: 'yape' | 'efectivo'): void { this.metodosCamal.set({ ...this.metodosCamal(), [id]: m }); }
   escribir(id: number, e: Event): void { this.montos.set({ ...this.montos(), [id]: (e.target as HTMLInputElement).value }); }
 
   async llego(id: number): Promise<void> {
     const monto = leerNumero(this.montoCamal(id));
-    if (monto === null || monto <= 0) return this.error.set('Escribe cuánto llegó.');
+    if (monto === null || monto <= 0) return this.error.set('Escribe cuánto pagó.');
+    const metodo = this.metodoCamal(id);
     this.error.set(null);
     this.cobrando.set(id);
     try {
-      const queda = await this.api.cobrarCamal(id, monto);
+      const queda = await this.api.cobrarCamal(id, monto, metodo);
       const { [id]: _, ...resto } = this.montos();
       this.montos.set(resto);
-      this.aviso.set(queda > 0.004 ? `Anotado ${soles(monto)}. Queda debiendo ${soles(queda)}.` : `Anotado ${soles(monto)}. Ya pagó todo ✓`);
+      const via = metodo === 'efectivo' ? 'en efectivo' : 'por Yape';
+      this.aviso.set(queda > 0.004 ? `Anotado ${soles(monto)} ${via}. Queda debiendo ${soles(queda)}.` : `Anotado ${soles(monto)} ${via}. Ya pagó todo ✓`);
       await this.cargar();
     } catch (e) { this.mostrar(e); } finally { this.cobrando.set(null); }
   }

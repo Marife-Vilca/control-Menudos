@@ -25,11 +25,21 @@ export class ConfigPage implements OnInit {
   readonly tarifas = signal<Tarifas>({ mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 });
   readonly error = signal<string | null>(null);
   readonly guardado = signal<string | null>(null);
+  readonly guardando = signal(false);
   readonly nuevoProv = signal(false);
   readonly nuevoTrab = signal(false);
 
+  readonly editProvId = signal<number | null>(null);
+  readonly editTrabId = signal<number | null>(null);
+  readonly editTarifas = signal(false);
+
   prov = { nombre: '', precio: '', agua: '', lavador: '', color: COLORES[0].c };
+  provEd = { nombre: '', precio: '', agua: '', lavador: '', color: COLORES[0].c, activo: true };
+
   trab = { nombre: '', camal: '', chacra: '' };
+  trabEd = { nombre: '', camal: '', chacra: '' };
+
+  tarifasEd = { mototaxi_por_menudo: '0.00', flete_por_viaje: '0.00', descarne_por_cabeza: '0.00' };
 
   readonly soles = soles;
 
@@ -48,6 +58,7 @@ export class ConfigPage implements OnInit {
     }
   }
 
+  // ---------- Proveedores
   async crearProveedor(): Promise<void> {
     const nombre = this.prov.nombre.trim();
     const precio = leerNumero(this.prov.precio);
@@ -65,18 +76,48 @@ export class ConfigPage implements OnInit {
     }, 'Proveedor guardado.');
   }
 
-  async cambiarProveedor(p: Proveedor, campo: 'precio_kg' | 'agua_por_menudo' | 'tarifa_lavador', valor: string): Promise<void> {
-    const n = leerNumero(valor);
-    if (n === null || n < 0 || n === p[campo]) return;
-    const cambios: Partial<Proveedor> = { [campo]: n };
-    if (campo === 'tarifa_lavador') cambios.tiene_lavador = n > 0;
-    await this.hacer(() => this.camal.actualizarProveedor(p.id, cambios), `${p.nombre}: precio guardado.`);
+  editarProveedor(p: Proveedor): void {
+    this.editProvId.set(p.id);
+    this.provEd = {
+      nombre: p.nombre,
+      precio: p.precio_kg.toFixed(2),
+      agua: p.agua_por_menudo.toFixed(2),
+      lavador: p.tiene_lavador ? p.tarifa_lavador.toFixed(2) : '',
+      color: p.color ?? COLORES[0].c,
+      activo: p.activo,
+    };
+    this.error.set(null);
   }
 
-  async alternarActivoProveedor(p: Proveedor): Promise<void> {
-    await this.hacer(() => this.camal.actualizarProveedor(p.id, { activo: !p.activo }), p.activo ? `${p.nombre} desactivado.` : `${p.nombre} activado.`);
+  cancelarEdicionProveedor(): void {
+    this.editProvId.set(null);
   }
 
+  async guardarProveedor(p: Proveedor): Promise<void> {
+    const nombre = this.provEd.nombre.trim();
+    const precio = leerNumero(this.provEd.precio);
+    const agua = leerNumero(this.provEd.agua) ?? 0;
+    const lavador = leerNumero(this.provEd.lavador);
+    if (!nombre) return this.error.set('Escribe el nombre del proveedor.');
+    if (precio === null || precio < 0) return this.error.set('Escribe un precio por kilo válido.');
+    if (agua < 0) return this.error.set('El costo del agua no puede ser negativo.');
+    if (lavador !== null && lavador < 0) return this.error.set('La tarifa del lavador no puede ser negativa.');
+
+    await this.hacer(async () => {
+      await this.camal.actualizarProveedor(p.id, {
+        nombre,
+        color: this.provEd.color,
+        precio_kg: precio,
+        agua_por_menudo: agua,
+        tiene_lavador: !!lavador && lavador > 0,
+        tarifa_lavador: lavador ?? 0,
+        activo: this.provEd.activo,
+      });
+      this.editProvId.set(null);
+    }, `${nombre}: cambios guardados.`);
+  }
+
+  // ---------- Trabajadores
   async crearTrabajador(): Promise<void> {
     const nombre = this.trab.nombre.trim();
     if (!nombre) return this.error.set('Escribe el nombre del trabajador.');
@@ -89,20 +130,67 @@ export class ConfigPage implements OnInit {
     }, 'Trabajador guardado.');
   }
 
-  async cambiarTrabajador(t: Trabajador, campo: 'tarifa_camal' | 'tarifa_chacra', valor: string): Promise<void> {
-    const n = leerNumero(valor);
-    if (n === null || n < 0 || n === t[campo]) return;
-    await this.hacer(() => this.camal.actualizarTrabajador(t.id, { [campo]: n }), `${t.nombre}: tarifa guardada.`);
+  editarTrabajador(t: Trabajador): void {
+    this.editTrabId.set(t.id);
+    this.trabEd = {
+      nombre: t.nombre,
+      camal: t.tarifa_camal.toFixed(2),
+      chacra: t.tarifa_chacra.toFixed(2),
+    };
+    this.error.set(null);
   }
 
-  async cambiarTarifa(clave: ClaveTarifa, valor: string): Promise<void> {
-    const n = leerNumero(valor);
-    if (n === null || n < 0 || n === this.tarifas()[clave]) return;
-    await this.hacer(() => this.camal.guardarTarifa(clave, n), 'Tarifa guardada.');
+  cancelarEdicionTrabajador(): void {
+    this.editTrabId.set(null);
+  }
+
+  async guardarTrabajador(t: Trabajador): Promise<void> {
+    const nombre = this.trabEd.nombre.trim();
+    const camal = leerNumero(this.trabEd.camal);
+    const chacra = leerNumero(this.trabEd.chacra);
+    if (!nombre) return this.error.set('Escribe el nombre del trabajador.');
+    if (camal === null || camal < 0 || chacra === null || chacra < 0) {
+      return this.error.set('Escribe tarifas válidas.');
+    }
+    await this.hacer(async () => {
+      await this.camal.actualizarTrabajador(t.id, { nombre, tarifa_camal: camal, tarifa_chacra: chacra });
+      this.editTrabId.set(null);
+    }, `${nombre}: cambios guardados.`);
+  }
+
+  // ---------- Tarifas fijas
+  editarTarifasAbrir(): void {
+    const t = this.tarifas();
+    this.tarifasEd = {
+      mototaxi_por_menudo: t.mototaxi_por_menudo.toFixed(2),
+      flete_por_viaje: t.flete_por_viaje.toFixed(2),
+      descarne_por_cabeza: t.descarne_por_cabeza.toFixed(2),
+    };
+    this.editTarifas.set(true);
+    this.error.set(null);
+  }
+
+  async guardarTarifas(): Promise<void> {
+    const claves: ClaveTarifa[] = ['mototaxi_por_menudo', 'flete_por_viaje', 'descarne_por_cabeza'];
+    const nuevos: Record<ClaveTarifa, number> = { mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 };
+    for (const k of claves) {
+      const n = leerNumero(this.tarifasEd[k]);
+      if (n === null || n < 0) return this.error.set('Revisa las tarifas: no pueden estar vacías ni ser negativas.');
+      nuevos[k] = n;
+    }
+    await this.hacer(async () => {
+      for (const k of claves) {
+        if (nuevos[k] !== this.tarifas()[k]) {
+          await this.camal.guardarTarifa(k, nuevos[k]);
+        }
+      }
+      this.editTarifas.set(false);
+    }, 'Tarifas guardadas.');
   }
 
   private async hacer(accion: () => Promise<void>, ok: string): Promise<void> {
     this.error.set(null);
+    this.guardando.set(true);
     try {
       await accion();
       this.guardado.set(ok);
@@ -110,6 +198,8 @@ export class ConfigPage implements OnInit {
       await this.cargar();
     } catch (e) {
       this.mostrarError(e);
+    } finally {
+      this.guardando.set(false);
     }
   }
 
