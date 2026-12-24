@@ -53,8 +53,8 @@
   </section>
   <section class="tarjeta lado">
     <h2>Cada rol hoy</h2>
-    <a routerLink="/camal" class="rol rol--camal"><span class="rol__txt"><strong>{{ rolesHoy().camal }}</strong> menudos registrados hoy</span><span>Abrir →</span></a>
-    <a routerLink="/mercado" class="rol rol--mercado"><span class="rol__txt"><strong>{{ rolesHoy().mercado }}</strong> ventas en el mercado hoy</span><span>Abrir →</span></a>
+    <a routerLink="/camal" class="rol rol--camal"><span class="rol__txt"><strong>{{ rolesHoy().camal }}</strong> menudos de camal · {{ cicloCamal.texto }}</span><span>Abrir →</span></a>
+    <a routerLink="/mercado" class="rol rol--mercado"><span class="rol__txt"><strong>{{ rolesHoy().mercado }}</strong> ventas en el mercado · {{ cicloMercado.texto }}</span><span>Abrir →</span></a>
     <a routerLink="/especial" class="rol rol--especial"><span class="rol__txt"><strong>{{ rolesHoy().especial }}</strong> cosas por hacer en Especial</span><span>Abrir →</span></a>
   </section>
 </div>

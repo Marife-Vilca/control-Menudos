@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { diaLargo, hoyISO } from '../../shared/fechas';
-import { soles } from '../../shared/numeros';
+import { leerNumero, soles } from '../../shared/numeros';
 import { CamalService, DiaCamal, GastoCamal, Jornada, Tarifas, Trabajador } from './camal.service';
 
 interface FilaLavador {
@@ -27,6 +27,9 @@ export class JornadaPage implements OnInit, OnDestroy {
   readonly gastos = signal<GastoCamal[]>([]);
   readonly tarifas = signal<Tarifas>({ mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 });
   readonly error = signal<string | null>(null);
+  /** Cabezas descarnadas: las escribe la usuaria, no se calculan de los menudos. */
+  readonly cabezas = signal('');
+  readonly guardandoDescarne = signal(false);
   private pendientes = new Map<number, ReturnType<typeof setTimeout>>();
 
   readonly soles = soles;
@@ -47,18 +50,27 @@ export class JornadaPage implements OnInit, OnDestroy {
   readonly lineasGasto = computed(() => {
     const t = this.tarifas();
     const n = this.menudosDia();
-    const g = (tipo: GastoCamal['tipo']) => this.gastos().find((x) => x.tipo === tipo);
+    const pagado = (tipo: GastoCamal['tipo']) => !!this.gasto(tipo)?.pagado;
     return [
       { tipo: 'movilidad' as const, nombre: 'Mototaxi', icono: 'M', formula: `${n} menudos × ${soles(t.mototaxi_por_menudo)}`,
-        cantidad: n, tarifa: t.mototaxi_por_menudo, monto: n * t.mototaxi_por_menudo, semanal: false, pagado: !!g('movilidad')?.pagado },
+        cantidad: n, tarifa: t.mototaxi_por_menudo, monto: n * t.mototaxi_por_menudo, pagado: pagado('movilidad') },
       { tipo: 'flete' as const, nombre: 'Flete al mercado', icono: 'F', formula: `${n ? 1 : 0} viaje × ${soles(t.flete_por_viaje)}`,
-        cantidad: n ? 1 : 0, tarifa: t.flete_por_viaje, monto: n ? t.flete_por_viaje : 0, semanal: false, pagado: !!g('flete')?.pagado },
-      { tipo: 'descarne' as const, nombre: 'Descarne', icono: 'D', formula: `${n} cabezas × ${soles(t.descarne_por_cabeza)}`,
-        cantidad: n, tarifa: t.descarne_por_cabeza, monto: n * t.descarne_por_cabeza, semanal: true, pagado: false },
+        cantidad: n ? 1 : 0, tarifa: t.flete_por_viaje, monto: n ? t.flete_por_viaje : 0, pagado: pagado('flete') },
     ];
   });
-  readonly movilidad = computed(() => this.lineasGasto().filter((l) => l.tipo !== 'descarne').reduce((a, l) => a + l.monto, 0));
-  readonly descarne = computed(() => this.lineasGasto().find((l) => l.tipo === 'descarne')!.monto);
+  readonly movilidad = computed(() => this.lineasGasto().reduce((a, l) => a + l.monto, 0));
+
+  /** Lo escrito en la casilla: entero de 0 en adelante, o null si no es válido. */
+  readonly cabezasNum = computed(() => {
+    const n = leerNumero(this.cabezas());
+    return n !== null && Number.isInteger(n) && n >= 0 ? n : null;
+  });
+  readonly descarneGuardado = computed(() => this.gasto('descarne'));
+  readonly descarne = computed(() => this.descarneGuardado()?.monto ?? 0);
+  readonly descarnePendiente = computed(() => {
+    const n = this.cabezasNum();
+    return n !== null && n !== this.descarneGuardado()?.cantidad;
+  });
 
   async ngOnInit(): Promise<void> {
     await this.cargar();
@@ -107,6 +119,32 @@ export class JornadaPage implements OnInit, OnDestroy {
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.');
     }
+  }
+
+  async guardarDescarne(): Promise<void> {
+    const cantidad = this.cabezasNum();
+    if (cantidad === null) {
+      this.error.set('Escribe cuántas cabezas se descarnaron (número entero).');
+      return;
+    }
+    const tarifa = this.tarifas().descarne_por_cabeza;
+    this.guardandoDescarne.set(true);
+    this.error.set(null);
+    try {
+      await this.camal.guardarGasto({
+        id: this.descarneGuardado()?.id, fecha: this.fecha(), especial: this.especial(), tipo: 'descarne',
+        cantidad, tarifa, monto: cantidad * tarifa, pagado: false,
+      });
+      this.gastos.set(await this.camal.gastos(this.fecha(), this.fecha(), this.especial()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.');
+    } finally {
+      this.guardandoDescarne.set(false);
+    }
+  }
+
+  private gasto(tipo: GastoCamal['tipo']): GastoCamal | undefined {
+    return this.gastos().find((g) => g.tipo === tipo);
   }
 
   private async guardarFila(id: number): Promise<void> {
@@ -163,6 +201,7 @@ export class JornadaPage implements OnInit, OnDestroy {
       this.tarifas.set(tarifas);
       this.dias.set(dias.filter((d) => d.especial === this.especial()));
       this.gastos.set(gastos);
+      this.cabezas.set(this.gasto('descarne')?.cantidad.toString() ?? '');
       this.filas.set(
         trab.map((t) => {
           const j = jor.find((x) => x.trabajador_id === t.id);

@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { finMes, hoyISO, inicioMes, lunesDe, sumarDias } from '../../shared/fechas';
+import { CICLO_CAMAL, CICLO_MERCADO, cicloDe, finMes, hoyISO, inicioMes, lunesDe, sumarDias } from '../../shared/fechas';
 import { soles, solesRedondo } from '../../shared/numeros';
 import { CamalService, OrdenPago, ultimasPorDestino } from '../camal/camal.service';
 import { Compra, MercadoService, PagoProveedor, ProveedorM, Saldo } from '../mercado/mercado.service';
@@ -29,6 +29,8 @@ export class AdminInicioPage implements OnInit {
 
   readonly hoy = hoyISO();
   readonly anio = this.hoy.slice(0, 4);
+  readonly cicloCamal = cicloDe(this.hoy, CICLO_CAMAL);
+  readonly cicloMercado = cicloDe(this.hoy, CICLO_MERCADO);
   readonly mesTxt = MESES_L[Number(this.hoy.slice(5, 7)) - 1];
   readonly datos = signal<Datos | null>(null);
   readonly saldos = signal<Saldo[]>([]);
@@ -92,10 +94,10 @@ export class AdminInicioPage implements OnInit {
         { txt: 'Piezas malas o descartadas', sub: `${aj.length} ajuste${aj.length === 1 ? '' : 's'} en Stock`, monto: piezas },
         { txt: 'Deudas redondeadas', sub: `${red.length} venta${red.length === 1 ? '' : 's'}`, monto: redondeo },
       ]);
-      const hoyV = d.ventas.filter((v) => v.fecha === this.hoy);
+      const enCiclo = (fecha: string, desdeCiclo: string) => fecha >= desdeCiclo && fecha <= this.hoy;
       this.rolesHoy.set({
-        camal: d.dias.filter((x) => x.fecha === this.hoy).reduce((a, x) => a + x.menudos.length, 0),
-        mercado: hoyV.filter((v) => v.origen === 'mercado').length,
+        camal: d.dias.filter((x) => enCiclo(x.fecha, this.cicloCamal.desde)).reduce((a, x) => a + x.menudos.length, 0),
+        mercado: d.ventas.filter((v) => v.origen === 'mercado' && enCiclo(v.fecha, this.cicloMercado.desde)).length,
         especial: ultimasPorDestino(o).filter((x) => x.estado === 'enviada').length + yapes.filter((y) => !y.confirmado).length,
       });
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }

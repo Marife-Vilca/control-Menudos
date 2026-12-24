@@ -1,4 +1,3 @@
-// Fechas como texto 'YYYY-MM-DD' en hora local (Perú), sin líos de zona horaria.
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -27,6 +26,20 @@ export function lunesDe(iso: string): string {
   const d = deISO(iso);
   const dif = (d.getDay() + 6) % 7;
   return sumarDias(iso, -dif);
+}
+
+/** Días en que arranca cada ciclo (0 = domingo). */
+export const CICLO_CAMAL = [1, 3, 5]; // lun–mar, mié–jue, vie–sáb
+export const CICLO_MERCADO = [2, 4, 6]; // mar–mié, jue–vie, sáb–dom
+
+/** Ciclo en curso: desde el último día de inicio hasta su pareja (o hasta hoy si cae después). */
+export function cicloDe(iso: string, diasInicio: readonly number[]): { desde: string; texto: string } {
+  let desde = iso;
+  while (!diasInicio.includes(deISO(desde).getDay())) desde = sumarDias(desde, -1);
+  const pareja = sumarDias(desde, 1);
+  const hasta = iso > pareja ? iso : pareja;
+  const dia = (x: string) => DIAS[deISO(x).getDay()].slice(0, 3);
+  return { desde, texto: `${dia(desde)}–${dia(hasta)}` };
 }
 
 export function inicioMes(iso: string): string {

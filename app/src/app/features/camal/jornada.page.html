@@ -67,25 +67,41 @@
 <section class="bloque">
   <h2 class="h2-grande">Gastos del día</h2>
   @if (!menudosDia()) {
-    <p class="aviso-arena">Todavía no hay menudos registrados este día. Regístralos en “Registrar día” para calcular mototaxi, flete y descarne.</p>
+    <p class="aviso-arena">Todavía no hay menudos registrados este día. Regístralos en “Registrar día” para calcular mototaxi y flete.</p>
   }
   <div class="cartas cartas--gastos">
     @for (g of lineasGasto(); track g.tipo) {
-      <article class="carta" [class.carta--arena]="g.semanal">
+      <article class="carta">
         <div class="carta__cab">
           <span class="carta__icono">{{ g.icono }}</span>
           <div class="carta__txt"><span class="carta__nombre">{{ g.nombre }}</span><span class="carta__nota">{{ g.formula }}</span></div>
         </div>
         <div class="carta__pie carta__pie--wrap">
           <span class="carta__grande">{{ soles(g.monto) }}</span>
-          @if (g.semanal) {
-            <span class="chip chip--arena chip--medio">Va al ticket semanal</span>
-          } @else {
-            <button type="button" class="btn btn--chico" [class.btn--borde]="!g.pagado" [attr.aria-pressed]="g.pagado"
-              [disabled]="!menudosDia()" (click)="marcarPagado(g.tipo)">{{ g.pagado ? '✓ Pagado' : 'Marcar pagado' }}</button>
-          }
+          <button type="button" class="btn btn--chico" [class.btn--borde]="!g.pagado" [attr.aria-pressed]="g.pagado"
+            [disabled]="!menudosDia()" (click)="marcarPagado(g.tipo)">{{ g.pagado ? '✓ Pagado' : 'Marcar pagado' }}</button>
         </div>
       </article>
     }
+
+    <form class="carta carta--arena" (submit)="$event.preventDefault(); guardarDescarne()">
+      <div class="carta__cab">
+        <span class="carta__icono">D</span>
+        <div class="carta__txt">
+          <span class="carta__nombre">Descarne</span>
+          <span class="carta__nota">{{ soles(tarifas().descarne_por_cabeza) }} por cabeza · va al ticket semanal</span>
+        </div>
+      </div>
+      <label class="cabezas">
+        <span>Cabezas descarnadas</span>
+        <input type="number" inputmode="numeric" min="0" step="1" placeholder="0" [value]="cabezas()" (input)="cabezas.set($any($event.target).value)" />
+      </label>
+      <div class="carta__pie carta__pie--wrap">
+        <span class="carta__grande">{{ soles((cabezasNum() ?? 0) * tarifas().descarne_por_cabeza) }}</span>
+        <button type="submit" class="btn btn--chico" [disabled]="guardandoDescarne() || !descarnePendiente()">
+          {{ guardandoDescarne() ? 'Guardando…' : descarneGuardado() && !descarnePendiente() ? '✓ Guardado' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
   </div>
 </section>
