@@ -27,8 +27,6 @@ function seccion(rol: Rol, hechas: Routes = []): Routes[number] {
   };
 }
 
-
-
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   { path: 'login', loadComponent: () => import('./features/login/login.page').then((m) => m.LoginPage) },
