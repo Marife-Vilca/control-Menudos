@@ -6,6 +6,8 @@ import { aNumeros } from '../mercado/mercado.service';
 export interface Yape {
   id: number; fecha: string; hora: string | null; nombre_yape: string; monto: number; cliente_id: number | null;
   venta_id: number | null; confirmado: boolean; resultado: 'queda_debiendo' | 'redondeado' | null; created_at: string;
+  /** Todavía no se descontó de la deuda. */
+  pendiente?: boolean;
 }
 
 /** Un Yape que llegó al celular de Especial (lo manda la app Android). */
@@ -45,6 +47,19 @@ export class EspecialService {
     if (cambios.resultado === 'redondeado' && y.venta_id) {
       this.ok(await this.sb.from('ventas').update({ redondeado: true }).eq('id', y.venta_id), 'redondear la venta');
     }
+  }
+  async descartarYape(id: number): Promise<void> {
+    this.ok(await this.sb.from('yapes').delete().eq('id', id), 'quitar el Yape');
+  }
+  /** Anota lo pagado y perdona la diferencia (máximo S/ 5). Devuelve lo que se perdió. */
+  async saldarCuenta(clienteId: number, monto: number, metodo: 'yape' | 'efectivo'): Promise<number> {
+    const r = await this.sb.rpc('saldar_cuenta', { p_cliente: clienteId, p_monto: monto, p_metodo: metodo });
+    if (r.error) {
+      throw new Error(/schema cache|could not find/i.test(r.error.message)
+        ? 'Falta correr la migración 0019_yape_pendiente_y_saldar.sql en Supabase.'
+        : r.error.message);
+    }
+    return Number(r.data);
   }
   async ventasCamalPorCobrar(desde: string) {
     const r = await this.sb.from('ventas').select('id, fecha, cliente_id, total, anterior, cobrado, reemplazada_por, created_at').eq('origen', 'camal')

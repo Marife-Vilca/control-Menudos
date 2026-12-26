@@ -62,15 +62,31 @@
   </section>
 
   <aside class="lado resumen-lado">
-    <div class="resumen-lado__cab"><span class="resumen-lado__sub">Hoy · {{ ventas().length }} venta{{ ventas().length === 1 ? '' : 's' }}</span><span class="resumen-lado__total">{{ soles(totalDia()) }}</span></div>
+    <div class="resumen-lado__cab"><span class="resumen-lado__sub">{{ dia() === hoy ? 'Hoy' : diaCorto(dia()) }} · {{ ventas().length }} venta{{ ventas().length === 1 ? '' : 's' }}</span><span class="resumen-lado__total">{{ soles(totalDia()) }}</span></div>
     <div class="resumen-lado__cuerpo">
+      <label class="extra"><span class="extra__txt">Ver día</span><input type="date" class="ln-in" [value]="dia()" [max]="hoy" (change)="verDia(val($event))" /></label>
       @for (v of ventas(); track v.id) {
         <div class="fila">
           <span class="muted hora">{{ hora(v) }}</span>
           <span class="fila__txt"><strong>{{ soles(v.total) }}</strong><br /><small class="muted">{{ detalle(v) }}</small></span>
-          <button type="button" class="mini-btn" aria-label="Borrar venta" (click)="borrar(v)">✕</button>
+          <button type="button" class="mini-btn" aria-label="Editar venta" (click)="editar(v)">✎</button>
+          <button type="button" class="mini-btn" aria-label="Eliminar venta" (click)="borrar(v)">✕</button>
         </div>
-      } @empty { <p class="vacio">Todavía no hay ventas hoy.</p> }
+        @if (edicion(); as e) {
+          @if (e.id === v.id) {
+            @for (l of v.venta_lineas; track $index; let i = $index) {
+              <label class="ln__campos">
+                <span class="ln__nombre">{{ l.productos?.nombre ?? l.descripcion }}</span><span>S/</span>
+                <input class="ln-in ln-in--chico" inputmode="decimal" [value]="e.montos[i]" (input)="cambiarMonto(i, val($event))" />
+              </label>
+            }
+            <div class="acciones-ticket">
+              <button type="button" class="btn btn--chico btn--borde" (click)="edicion.set(null)">Cancelar</button>
+              <button type="button" class="btn btn--chico" (click)="guardarEdicion(v)">Guardar</button>
+            </div>
+          }
+        }
+      } @empty { <p class="vacio">No hay ventas ese día.</p> }
     </div>
   </aside>
 </div>

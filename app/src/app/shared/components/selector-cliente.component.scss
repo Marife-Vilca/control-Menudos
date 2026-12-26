@@ -1,0 +1,7 @@
+:host { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.buscador {
+  width: 100%; min-height: 42px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #FFFFFF; color: #1B1F33; font: 600 15px / 1 inherit; font-family: inherit;
+  &:focus { outline: 2px solid var(--c); outline-offset: 1px; }
+}
+.lista { max-height: 168px; overflow-y: auto; align-content: flex-start; padding: 2px; }

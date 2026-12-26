@@ -18,6 +18,7 @@
   <div class="edit-banner" role="status">
     <span>Editando ticket <strong>#{{ eid }}</strong> · {{ cliente()?.nombre ?? 'Cliente' }} · {{ diaCorto(fecha()) }}</span>
     <button type="button" class="btn btn--chico btn--borde" (click)="cancelarEdicion()">Cancelar edición</button>
+    @if (sumadoEn(); as sig) { <span>Este ticket ya se sumó al #{{ sig }}: la diferencia se ajusta allí.</span> }
   </div>
 }
 
@@ -30,19 +31,8 @@
         <input type="date" class="fecha-venta" aria-label="Fecha de la venta" [value]="fecha()" (change)="fecha.set(val($event) || hoy)" />
         <button type="button" class="enlace-btn" (click)="nuevoCli.set(!nuevoCli())">+ Nuevo</button>
       </div>
-      <div class="chips">
-        @for (c of clientes(); track c.id) {
-          <button type="button" class="chip-cli" [class.on]="c.id === cli()" [attr.aria-pressed]="c.id === cli()" (click)="elegir(c)">
-            <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="34" />
-            <span class="chip-cli__txt">
-              <span>{{ c.nombre }}</span>
-              <small>{{ c.paga === 'semana' ? 'cuenta semanal' : 'paga al día' }}@if (debeCamalCliente(c.id) > 0.004) { · debe {{ soles(debeCamalCliente(c.id)) }} }</small>
-            </span>
-          </button>
-        } @empty {
-          <p class="vacio">Todavía no hay clientes. Toca "+ Nuevo".</p>
-        }
-      </div>
+      <app-selector-cliente [clientes]="opciones()" [seleccionado]="cli()" (elegir)="elegirPorId($event)" />
+      @if (!clientes().length) { <p class="vacio">Todavía no hay clientes. Toca "+ Nuevo".</p> }
       @if (nuevoCli()) {
         <form class="form-caja" (ngSubmit)="crearCliente()">
           <label class="campo">Nombre del cliente<input name="nc" [(ngModel)]="nombreNuevo" placeholder="Ej. Juana Huamán" /></label>
@@ -204,9 +194,10 @@
       </span>
       <div class="enviada__acciones">
         <button type="button" class="btn btn--chico btn--borde" (click)="verTicket(v)">Ver</button>
-        @if (!v.reemplazada_por) {
+        @if (!v.redondeado) {
           <button type="button" class="btn btn--chico" (click)="editarTicket(v)">Editar</button>
         }
+        <button type="button" class="btn btn--chico btn--borde btn-eliminar" (click)="eliminar(v)">Eliminar</button>
       </div>
     </div>
   } @empty {

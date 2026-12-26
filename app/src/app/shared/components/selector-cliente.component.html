@@ -1,0 +1,11 @@
+<input type="search" class="buscador" placeholder="Buscar cliente…" aria-label="Buscar cliente" autocomplete="off"
+  [value]="busqueda()" (input)="buscar($event)" (keydown.enter)="$event.preventDefault(); tomarPrimero()" />
+<div class="chips lista">
+  @for (c of visibles(); track c.id) {
+    <button type="button" class="chip-cli" [class.on]="c.id === seleccionado()" [attr.aria-pressed]="c.id === seleccionado()" (click)="tomar(c.id)">
+      <app-avatar [nombre]="c.nombre" [color]="c.color" [tam]="34" />
+      <span class="chip-cli__txt"><span>{{ c.nombre }}</span><small>{{ c.detalle }}</small></span>
+    </button>
+  }
+</div>
+@if (sinResultados()) { <p class="vacio" role="status">Ningún cliente se llama así.</p> }

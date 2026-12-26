@@ -88,3 +88,5 @@
   background: var(--cs); color: var(--cd); vertical-align: middle;
 }
 .lista-sel.on .badge-origen { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+.btn-eliminar { color: #B42318 !important; border-color: #F3C7C2 !important; }
+.acciones-ticket { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

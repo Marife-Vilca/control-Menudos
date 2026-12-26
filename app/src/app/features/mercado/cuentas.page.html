@@ -19,6 +19,9 @@
 
 <div class="dos">
   <section class="col" aria-label="Lista">
+    @if (tipo() === 'dia') {
+      <label class="extra"><span class="extra__txt">Ver día</span><input type="date" class="ln-in" [value]="dia()" [max]="hoy" (change)="verDia(val($event))" /></label>
+    }
     @for (i of items(); track i.clave) {
       <button type="button" class="lista-sel" [class.on]="i.clave === actual()?.clave" [attr.aria-pressed]="i.clave === actual()?.clave" (click)="elegir(i)">
         <app-avatar [nombre]="i.nombre" [color]="i.color" [tam]="38" />
@@ -36,19 +39,29 @@
   <aside class="lado">
     @if (actual(); as a) {
       <app-ticket-mano [nombre]="a.nombre" [color]="a.color" [fecha]="a.fecha" [numero]="a.numero"
-        [grupos]="a.ticket.grupos" [totales]="a.ticket.totales" [estado]="a.ticket.estado" />
+        [bloques]="a.ticket.bloques" [grupos]="a.ticket.grupos" [totales]="a.ticket.totales" [estado]="a.ticket.estado" />
       <div class="metodos">
         <button type="button" (click)="imagen()">Guardar como imagen</button>
         @if (a.pagable !== false) {
           <button type="button" class="on" (click)="abrirPago()">Registrar pago</button>
         }
       </div>
+      @if (a.venta; as v) {
+        @if (v.origen === 'mercado') {
+          <div class="acciones-ticket">
+            @if (!v.redondeado) { <button type="button" class="btn btn--chico btn--borde" (click)="editar(v)">Editar ticket</button> }
+            <button type="button" class="btn btn--chico btn--borde btn-eliminar" (click)="eliminar(v)">Eliminar</button>
+          </div>
+        } @else {
+          <span class="sub sub--chico">Los tickets del camal se editan en Camal → Ventas.</span>
+        }
+      }
       @if (pagando()) {
         <section class="tarjeta">
           <span class="etiqueta">{{ a.pagar.tipo === 'prov' ? 'Le pagaste a ' + a.nombre : a.nombre + ' pagó' }}</span>
           <div class="ln__campos"><span>S/</span><input class="ln-in" inputmode="decimal" aria-label="Monto pagado" [value]="pagoMonto()" (input)="pagoMonto.set(val($event))" /></div>
           <div class="metodos">
-            <button type="button" [class.on]="pagoMetodo() === 'yape'" (click)="pagoMetodo.set('yape')">Yape</button>
+            <button type="button" [class.on]="pagoMetodo() === 'yape'" (click)="pagoMetodo.set('yape')">{{ a.pagar.tipo === 'prov' ? 'Yape' : 'Yape pendiente' }}</button>
             <button type="button" [class.on]="pagoMetodo() === 'efectivo'" (click)="pagoMetodo.set('efectivo')">Efectivo</button>
           </div>
           <button type="button" class="btn btn--ancho" (click)="pagar()">Guardar pago</button>

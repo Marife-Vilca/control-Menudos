@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AvatarComponent } from '../../shared/components/avatar.component';
-import { hoyISO } from '../../shared/fechas';
+import { diaCorto, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { Compra, MercadoService, Metodo, PagoProveedor, ProveedorM } from './mercado.service';
@@ -33,13 +33,19 @@ export class ComprasPage implements OnInit {
   readonly nuevo = signal(false);
   readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
+  readonly editandoId = signal<number | null>(null);
+  /** Día que se está mirando en la lista de compras. */
+  readonly dia = signal(this.hoy);
+  readonly ok = signal<string | null>(null);
+  readonly diaCorto = diaCorto;
+  readonly comprasDia = computed(() => this.compras().filter((c) => c.fecha === this.dia()));
   nombreNuevo = '';
   readonly soles = soles;
   readonly plano = plano;
 
   readonly provActual = computed(() => this.provs().find((p) => p.id === this.prov()) ?? null);
   readonly debeA = (id: number) => Math.max(0,
-    this.compras().filter((c) => c.proveedor_id === id).reduce((a, c) => a + c.debe, 0) - this.pagos().filter((p) => p.proveedor_id === id).reduce((a, p) => a + p.monto, 0));
+    this.compras().filter((c) => c.proveedor_id === id && c.id !== this.editandoId()).reduce((a, c) => a + c.debe, 0) - this.pagos().filter((p) => p.proveedor_id === id).reduce((a, p) => a + p.monto, 0));
   readonly totalLinea = (l: Linea) => (l.modo === 'kilo' ? (leerNumero(l.kg) ?? 0) * (leerNumero(l.precio) ?? 0) : leerNumero(l.soles) ?? 0);
   readonly descTotal = computed(() => this.descs().reduce((a, d) => a + (leerNumero(d.m) ?? 0), 0));
   readonly total = computed(() => Math.max(0, this.lineas().reduce((a, l) => a + this.totalLinea(l), 0) - this.descTotal()));
@@ -67,6 +73,45 @@ export class ComprasPage implements OnInit {
   quitarDesc(i: number): void { this.descs.set(this.descs().filter((_, j) => j !== i)); }
   elegirMetodo(m: Metodo): void { this.metodo.set(m); this.pago.set(''); }
 
+  nombreProv(id: number): string { return this.provs().find((p) => p.id === id)?.nombre ?? 'Proveedor'; }
+  verDia(fecha: string): void { this.dia.set(fecha || this.hoy); }
+
+  editar(c: Compra): void {
+    this.editandoId.set(c.id);
+    this.prov.set(c.proveedor_id);
+    this.lineas.set(c.compra_lineas.map((l): Linea => ({
+      nombre: l.descripcion,
+      modo: l.precio_kg !== null ? 'kilo' : 'monto',
+      soles: l.monto.toFixed(2),
+      kg: l.kilos ? String(l.kilos) : '',
+      precio: l.precio_kg !== null ? l.precio_kg.toFixed(2) : '',
+    })));
+    this.descs.set(c.descuento > 0 ? [{ c: c.descuento_texto ?? '', m: c.descuento.toFixed(2) }] : []);
+    this.metodo.set(c.pagado > 0 ? c.metodo : 'no_pago');
+    this.pago.set(c.pagado > 0 ? c.pagado.toFixed(2) : '');
+    this.error.set(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  cancelarEdicion(): void {
+    this.editandoId.set(null);
+    this.lineas.set([]);
+    this.descs.set([]);
+    this.elegirMetodo('no_pago');
+    this.error.set(null);
+  }
+
+  async eliminar(c: Compra): Promise<void> {
+    if (!confirm(`¿Eliminar la compra de ${soles(c.monto)} a ${this.nombreProv(c.proveedor_id)}? Los pagos a cuenta que anotaste aparte se mantienen.`)) return;
+    this.error.set(null);
+    try {
+      await this.api.borrarCompra(c.id);
+      if (this.editandoId() === c.id) this.cancelarEdicion();
+      this.ok.set('Compra eliminada.');
+      await this.cargarDeudas();
+    } catch (e) { this.mostrar(e); }
+  }
+
   async crearProveedor(): Promise<void> {
     const n = this.nombreNuevo.trim();
     if (!n) return;
@@ -88,11 +133,20 @@ export class ComprasPage implements OnInit {
     this.error.set(null);
     try {
       const descs = this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0);
-      await this.api.crearCompra(
-        { fecha: this.hoy, proveedor_id: p.id, monto: this.total(), pagado: Math.min(this.total(), this.pagado()), metodo: this.metodo(),
-          descuento: this.descTotal(), descuento_texto: descs.map((d) => d.c.trim()).filter(Boolean).join(', ') || null },
-        lineas.map((l) => ({ descripcion: l.nombre, kilos: leerNumero(l.kg), precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100 })),
-      );
+      const datos = {
+        proveedor_id: p.id, monto: this.total(), pagado: Math.min(this.total(), this.pagado()), metodo: this.metodo(),
+        descuento: this.descTotal(), descuento_texto: descs.map((d) => d.c.trim()).filter(Boolean).join(', ') || null,
+      };
+      const detalle = lineas.map((l) => ({ descripcion: l.nombre, kilos: leerNumero(l.kg), precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100 }));
+      const editId = this.editandoId();
+      if (editId) {
+        await this.api.editarCompra(editId, datos, detalle);
+        this.cancelarEdicion();
+        this.ok.set('Compra actualizada.');
+        await this.cargarDeudas();
+        return;
+      }
+      await this.api.crearCompra({ fecha: this.hoy, ...datos }, detalle);
       // Si pagó más que esta compra, lo demás va a lo que le debías.
       const extra = this.pagado() - this.total();
       if (extra > 0.004 && this.metodo() !== 'no_pago') {

@@ -28,18 +28,26 @@
   @for (c of cajas(); track c.id) {
     <article class="tarjeta caja">
       <div class="caja__cab"><strong>{{ diaLargo(c.fecha) }}</strong><span class="chip" [class.chip--arena]="!(c.nota ?? '').startsWith('✓')">{{ c.nota ?? 'Sin cerrar' }}</span></div>
-      @if (abiertos().has(c.id)) {
+      @if (resumenes().get(c.fecha); as r) {
         <div class="linea"><span class="muted">Sencillo inicial</span><strong>{{ soles(c.sencillo_inicial) }}</strong></div>
-        <div class="linea"><span class="muted">Vendió y cobró</span><strong>{{ soles(vendio(c.fecha)) }}</strong></div>
+        @for (m of r.movs; track m.txt) {
+          <div class="linea"><span class="muted">{{ m.txt }}</span><strong [class.salida]="m.monto < -0.004">{{ signo(m.monto) }}</strong></div>
+        }
+        @if (abiertos().has(c.id) && r.detalle.length) {
+          <ul class="detalle" aria-label="Detalle de salidas">
+            @for (d of r.detalle; track $index) { <li><span>{{ d.txt }}</span><span>{{ soles(d.monto) }}</span></li> }
+          </ul>
+        }
+        <div class="linea linea--corte"><span>Debería haber</span><strong>{{ soles(r.deberia) }}</strong></div>
         <div class="linea"><span class="muted">Contó</span><strong>{{ c.contado !== null ? soles(c.contado) : '—' }}</strong></div>
+        @if (r.diferencia !== null && (r.diferencia > 0.004 || r.diferencia < -0.004)) {
+          <div class="linea salida"><span>{{ r.diferencia > 0 ? 'Sobra' : 'Falta' }}</span><strong>{{ soles(r.diferencia > 0 ? r.diferencia : -r.diferencia) }}</strong></div>
+        }
         <div class="linea"><span class="muted">Sencillo para el próximo día</span><strong>{{ soles(c.sencillo_manana ?? 0) }}</strong></div>
-      } @else {
-        <div class="linea"><span class="muted">Vendió</span><strong>{{ soles(vendio(c.fecha)) }}</strong></div>
-        <div class="linea"><span class="muted">Contó</span><strong>{{ c.contado !== null ? soles(c.contado) : '—' }}</strong></div>
       }
       <div class="total-rol"><span>= Se llevó a casa</span><span>{{ soles(c.se_llevo_a_casa ?? 0) }}</span></div>
       <div class="metodos">
-        <button type="button" (click)="alternar(c.id)">{{ abiertos().has(c.id) ? 'Ver menos' : 'Ver detalle' }}</button>
+        <button type="button" (click)="alternar(c.id)">{{ abiertos().has(c.id) ? 'Ocultar salidas' : 'Ver salidas' }}</button>
         @if (!c.recibido_por_especial) { <button type="button" class="on" (click)="recibir(c)">✓ Recibí {{ soles(c.se_llevo_a_casa ?? 0) }}</button> }
         @else { <span class="chip chip--grande">✓ Recibido</span> }
       </div>

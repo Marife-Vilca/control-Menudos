@@ -1,6 +1,7 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { AvatarComponent } from '../../shared/components/avatar.component';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { OpcionCliente, SelectorClienteComponent } from '../../shared/components/selector-cliente.component';
 import { TicketManoComponent } from '../../shared/components/ticket-mano.component';
 import { ddmm, diaCorto, diaLargo, hoyISO, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
@@ -9,11 +10,12 @@ import { Producto } from '../camal/camal.service';
 import { ClienteM, MercadoService, Metodo, Saldo } from './mercado.service';
 import { armarTicket } from './tickets';
 
-interface Linea { p: Producto; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
+type ProductoLinea = Pick<Producto, 'nombre'> & { id: number | null };
+interface Linea { p: ProductoLinea; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
 
 @Component({
   selector: 'app-mercado-mayor',
-  imports: [RouterLink, AvatarComponent, TicketManoComponent],
+  imports: [RouterLink, SelectorClienteComponent, TicketManoComponent],
   templateUrl: './mayor.page.html',
   styleUrl: './mercado.scss',
   host: { class: 'pantalla', role: 'main' },
@@ -21,10 +23,14 @@ interface Linea { p: Producto; modo: 'monto' | 'kilo'; soles: string; kg: string
 export class MayorPage implements OnInit {
   private readonly api = inject(MercadoService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly ticketCmp = viewChild(TicketManoComponent);
 
   readonly hoy = hoyISO();
-  readonly fechaTxt = diaLargo(this.hoy);
+  readonly editandoId = signal<number | null>(null);
+  readonly fecha = signal(this.hoy);
+  readonly fechaTxt = computed(() => diaLargo(this.fecha()));
   readonly clientes = signal<ClienteM[]>([]);
   readonly productos = signal<Producto[]>([]);
   readonly precios = signal<{ cliente_id: number; producto_id: number; precio: number }[]>([]);
@@ -45,7 +51,8 @@ export class MayorPage implements OnInit {
   readonly cliente = computed(() => this.clientes().find((c) => c.id === this.cli()) ?? null);
   readonly saldosCliente = computed(() => {
     const id = this.cli();
-    if (!id) return [];
+    // Al editar, el ticket es solo de esa venta: no se muestra lo anterior.
+    if (!id || this.editandoId()) return [];
     return this.saldos().filter((s) => s.cliente_id === id && s.debe > 0.004).sort((a, b) => a.fecha.localeCompare(b.fecha));
   });
   readonly anteriorCliente = computed(() => this.saldosCliente().reduce((a, s) => a + s.debe, 0));
@@ -54,6 +61,8 @@ export class MayorPage implements OnInit {
   readonly total = computed(() => this.lineas().reduce((a, l) => a + this.totalLinea(l), 0) + (leerNumero(this.pasaje()) ?? 0)
     - this.descs().reduce((a, d) => a + (leerNumero(d.m) ?? 0), 0));
   readonly pagado = computed(() => (this.metodo() === 'no_pago' ? 0 : this.pago() === '' ? this.total() : leerNumero(this.pago()) ?? 0));
+  /** El Yape no cuenta como pagado hasta que Especial lo confirme. */
+  private readonly cobrado = computed(() => (this.metodo() === 'efectivo' ? this.pagado() : 0));
   readonly ticket = computed(() => {
     const anterior = (this.incluirAnterior() ? this.anteriorCliente() : 0) + this.anteriorManualNum();
     const t = armarTicket([{
@@ -62,24 +71,45 @@ export class MayorPage implements OnInit {
       venta_descuentos: this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0).map((d) => ({ texto: d.c, monto: leerNumero(d.m)! })),
     }], {
       anterior,
-      pagos: this.pagado() > 0 && this.pagado() < this.total() + anterior - 0.004 ? [{ txt: 'pagó', monto: this.pagado() }] : [],
-      metodo: this.metodo() === 'yape' ? 'con Yape' : 'en efectivo',
+      pagos: this.cobrado() > 0 && this.cobrado() < this.total() + anterior - 0.004 ? [{ txt: 'pagó', monto: this.cobrado() }] : [],
+      metodo: 'en efectivo',
     });
-    if (this.metodo() === 'no_pago') t.estado = { txt: 'Debe', sub: '', monto: t.debe };
+    // Sin efectivo recibido, el ticket siempre sale como deuda.
+    if (this.metodo() !== 'efectivo') {
+      t.debe = t.total;
+      t.estado = { txt: 'Debe', sub: this.metodo() === 'yape' ? '· Yape pendiente' : '', monto: t.total };
+    }
     return t;
   });
-  readonly nota = computed(() => this.metodo() === 'yape' ? 'El Yape queda pendiente hasta que Especial le ponga check.'
+  readonly nota = computed(() => this.metodo() === 'yape' ? 'Queda como deuda hasta que Especial confirme que el Yape llegó.'
     : this.metodo() === 'efectivo' ? 'El efectivo entra a la caja de hoy.' : 'Todo queda como deuda con la fecha de hoy.');
   readonly ddmm = ddmm;
   readonly diaCorto = diaCorto;
   readonly plano = plano;
   readonly soles = soles;
 
-  debeCliente(id: number): number {
+  readonly opciones = computed<OpcionCliente[]>(() => this.clientes().map((c) => {
+    const debe = this.debeCliente(c.id);
+    return { id: c.id, nombre: c.nombre, color: c.color, detalle: (c.paga === 'semana' ? 'cuenta semanal' : 'paga al día') + (debe > 0.004 ? ' · debe ' + soles(debe) : '') };
+  }));
+
+  elegirPorId(id: number): void {
+    const c = this.clientes().find((x) => x.id === id);
+    if (c) this.elegir(c);
+  }
+
+  private debeCliente(id: number): number {
     return this.saldos().filter((s) => s.cliente_id === id).reduce((a, s) => a + s.debe, 0);
   }
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
+    // La misma pantalla sirve para anotar y para editar (?editar=ID).
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((q) => void this.cargar(Number(q.get('editar')) || null));
+  }
+
+  private async cargar(editar: number | null): Promise<void> {
+    this.limpiar();
     try {
       const [c, p, pr, v, s] = await Promise.all([this.api.clientes(), this.api.productos(), this.api.preciosEspeciales(),
         this.api.ventas(this.hoy, this.hoy, { origen: 'mercado', tipo: 'mayor' }), this.api.saldos()]);
@@ -88,20 +118,60 @@ export class MayorPage implements OnInit {
       this.precios.set(pr);
       this.saldos.set(s);
       this.numero.set(v.length + 1);
-      if (this.clientes().length) this.elegir(this.clientes()[0]);
+      if (editar) await this.cargarEdicion(editar, c);
+      else if (this.clientes().length) this.elegir(this.clientes()[0]);
     } catch (e) { this.mostrar(e); }
+  }
+
+  private limpiar(): void {
+    this.editandoId.set(null);
+    this.fecha.set(this.hoy);
+    this.lineas.set([]);
+    this.descs.set([]);
+    this.anteriorManual.set('');
+    this.metodo.set('no_pago');
+    this.pago.set('');
+    this.error.set(null);
+  }
+
+  private async cargarEdicion(id: number, clientes: ClienteM[]): Promise<void> {
+    const [[v], yape] = await Promise.all([this.api.ventasPorIds([id]), this.api.yapeAlVender(id)]);
+    if (!v) return this.error.set('No encontré ese ticket.');
+    // Un cliente desactivado igual debe aparecer al editar su ticket.
+    const suyo = clientes.find((x) => x.id === v.cliente_id);
+    if (suyo && !suyo.activo) this.clientes.update((l) => [suyo, ...l]);
+    this.editandoId.set(v.id);
+    this.numero.set(v.id);
+    this.cli.set(v.cliente_id);
+    this.fecha.set(v.fecha);
+    this.pasaje.set(v.pasaje.toFixed(2));
+    this.lineas.set(v.venta_lineas.map((l): Linea => ({
+      p: { id: l.producto_id, nombre: l.productos?.nombre ?? l.descripcion ?? 'Producto' },
+      modo: l.precio_kg !== null ? 'kilo' : 'monto',
+      soles: l.monto.toFixed(2),
+      kg: l.kilos ? String(l.kilos) : '',
+      precio: l.precio_kg !== null ? l.precio_kg.toFixed(2) : '',
+    })));
+    this.descs.set(v.venta_descuentos.map((d) => ({ c: d.texto, m: d.monto.toFixed(2) })));
+    const monto = yape ?? v.pagado;
+    this.metodo.set(yape !== null ? 'yape' : v.pagado > 0 ? v.metodo : 'no_pago');
+    this.pago.set(monto > 0 ? monto.toFixed(2) : '');
+  }
+
+  cancelar(): Promise<boolean> {
+    return this.router.navigate(['/mercado/cuentas'], { queryParams: { cliente: this.cli() } });
   }
 
   elegir(c: ClienteM): void {
     this.cli.set(c.id);
-    this.pasaje.set(c.pasaje.toFixed(2));
+    // Al editar se respeta el pasaje que ya tenía el ticket.
+    if (!this.editandoId()) this.pasaje.set(c.pasaje.toFixed(2));
   }
 
   agregar(p: Producto): void {
     const especial = this.precios().find((x) => x.cliente_id === this.cli() && x.producto_id === p.id)?.precio;
     const precio = especial ?? (p.precio_base || null);
-    const modo = p.cobra_por === 'kilo' ? 'kilo' : 'monto';
-    this.lineas.set([...this.lineas(), { p, modo, soles: '', kg: '', precio: precio ? precio.toFixed(2) : '' }]);
+    this.lineas.set([...this.lineas(), { p, modo: 'monto', soles: '', kg: '', precio: precio ? precio.toFixed(2) : '' }]);
   }
   cambiar(i: number, patch: Partial<Linea>): void {
     this.lineas.set(this.lineas().map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -117,7 +187,7 @@ export class MayorPage implements OnInit {
 
   async imagen(): Promise<void> {
     const el = this.ticketCmp()?.el.nativeElement as HTMLElement | undefined;
-    if (el) await guardarComoImagen(el, `venta-${this.cliente()?.nombre ?? ''}-${this.hoy}`).catch(() => this.error.set('No se pudo crear la imagen.'));
+    if (el) await guardarComoImagen(el, `venta-${this.cliente()?.nombre ?? ''}-${this.fecha()}`).catch(() => this.error.set('No se pudo crear la imagen.'));
   }
 
   async guardar(): Promise<void> {
@@ -125,7 +195,8 @@ export class MayorPage implements OnInit {
     if (!c) return this.error.set('Elige el cliente.');
     const lineas = this.lineas().filter((l) => this.totalLinea(l) > 0);
     const antManual = this.anteriorManualNum();
-    const anotarAnterior = this.guardarAnterior() && antManual > 0.004;
+    const editId = this.editandoId();
+    const anotarAnterior = !editId && this.guardarAnterior() && antManual > 0.004;
     if (!lineas.length && !anotarAnterior) return this.error.set('Agrega lo que lleva con su monto o el saldo anterior.');
     this.guardando.set(true);
     this.error.set(null);
@@ -139,14 +210,16 @@ export class MayorPage implements OnInit {
       }
       if (lineas.length) {
         const total = Math.max(0, this.total());
-        await this.api.crearVenta(
-          { tipo: 'mayor', cliente_id: c.id, fecha: this.hoy, pasaje: leerNumero(this.pasaje()) ?? 0, total, pagado: Math.min(total, this.pagado()), metodo: this.metodo() },
-          lineas.map((l) => ({
-            producto_id: l.p.id, descripcion: null, kilos: leerNumero(l.kg),
-            precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100,
-          })),
-          this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0).map((d) => ({ texto: d.c.trim() || 'descuento', monto: leerNumero(d.m)! })),
-        );
+        const pasaje = leerNumero(this.pasaje()) ?? 0;
+        const detalle = lineas.map((l) => ({
+          producto_id: l.p.id, descripcion: l.p.id ? null : l.p.nombre, kilos: leerNumero(l.kg),
+          precio_kg: l.modo === 'kilo' ? leerNumero(l.precio) : null, monto: Math.round(this.totalLinea(l) * 100) / 100,
+        }));
+        const descuentos = this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0)
+          .map((d) => ({ texto: d.c.trim() || 'descuento', monto: leerNumero(d.m)! }));
+        const pago = { pagado: Math.min(total, this.pagado()), metodo: this.metodo() };
+        if (editId) await this.api.editarVenta(editId, { cliente_id: c.id, fecha: this.fecha(), pasaje, ...pago }, detalle, descuentos);
+        else await this.api.crearVenta({ tipo: 'mayor', cliente_id: c.id, fecha: this.hoy, pasaje, total, ...pago }, detalle, descuentos);
       }
       this.anteriorManual.set('');
       await this.router.navigate(['/mercado/cuentas'], { queryParams: { cliente: c.id } });

@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { diaCorto, hoyISO, sumarDias } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
+import { MAX_REDONDEO } from '../../shared/reglas';
 import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
 import { EspecialService, NotificacionYape, Yape } from './especial.service';
 
@@ -42,8 +43,18 @@ export class YapesPage implements OnInit {
 
   cliente(id: number | null): ClienteM | undefined { return this.clientes().find((c) => c.id === id); }
   clienteDe(y: Yape): number | null { return y.cliente_id ?? this.asignado()[y.id] ?? null; }
-  /** Lo que todavía debe la venta que paga este Yape. */
-  falta(y: Yape): number { return y.venta_id ? this.saldos().find((s) => s.venta_id === y.venta_id)?.debe ?? 0 : 0; }
+  /** Lo que quedaría debiendo la venta después de confirmar este Yape. */
+  falta(y: Yape): number {
+    if (!y.venta_id) return 0;
+    const debe = this.saldos().find((s) => s.venta_id === y.venta_id)?.debe ?? 0;
+    return y.pendiente ? Math.max(0, debe - y.monto) : debe;
+  }
+  sePuedeRedondear(y: Yape): boolean { return this.falta(y) <= MAX_REDONDEO + 0.004; }
+  async noLlego(y: Yape): Promise<void> {
+    if (!confirm(`¿Quitar el Yape de ${soles(y.monto)} de ${y.nombre_yape}? La deuda se mantiene.`)) return;
+    this.error.set(null);
+    try { await this.api.descartarYape(y.id); await this.cargar(); } catch (e) { this.mostrar(e); }
+  }
   paga(y: Yape): string {
     if (!y.venta_id) return y.cliente_id ? 'pago a cuenta' : 'venta por menor';
     const s = this.saldos().find((x) => x.venta_id === y.venta_id);

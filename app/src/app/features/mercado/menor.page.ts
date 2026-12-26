@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { hoyISO } from '../../shared/fechas';
+import { diaCorto, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { Atajo, MercadoService, Venta } from './mercado.service';
@@ -26,10 +26,14 @@ export class MenorPage implements OnInit {
   readonly kPrecio = signal('');
   readonly carrito = signal<{ p: Producto; kg: string; soles: string }[]>([]);
   readonly ventas = signal<Venta[]>([]);
+  /** Día que se está mirando en la lista. */
+  readonly dia = signal(this.hoy);
+  readonly edicion = signal<{ id: number; montos: string[] } | null>(null);
   readonly error = signal<string | null>(null);
   readonly ok = signal<string | null>(null);
 
   readonly soles = soles;
+  readonly diaCorto = diaCorto;
   readonly teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   readonly kTotal = computed(() => (leerNumero(this.kKg()) ?? 0) * (leerNumero(this.kPrecio()) ?? 0));
   readonly vTotal = computed(() => this.carrito().reduce((a, c) => a + (leerNumero(c.soles) ?? 0), 0));
@@ -72,7 +76,7 @@ export class MenorPage implements OnInit {
     const n = leerNumero(v);
     if (!n || n <= 0) return;
     try {
-      await this.api.guardarAtajo(r.id, n);
+      await this.api.actualizarAtajo(r.id, { monto: n });
       this.rapidos.set(this.rapidos().map((x) => (x.id === r.id ? { ...x, monto: n } : x)));
     } catch (e) { this.mostrar(e); }
   }
@@ -95,7 +99,38 @@ export class MenorPage implements OnInit {
     return this.anotar(lineas.reduce((a, l) => a + l.monto, 0), lineas, () => this.carrito.set([]));
   }
 
+  async verDia(fecha: string): Promise<void> {
+    this.dia.set(fecha || this.hoy);
+    this.edicion.set(null);
+    try { await this.cargar(); } catch (e) { this.mostrar(e); }
+  }
+
+  editar(v: Venta): void {
+    this.edicion.set({ id: v.id, montos: v.venta_lineas.map((l) => l.monto.toFixed(2)) });
+  }
+  cambiarMonto(i: number, monto: string): void {
+    this.edicion.update((e) => e && { ...e, montos: e.montos.map((m, j) => (j === i ? monto : m)) });
+  }
+
+  async guardarEdicion(v: Venta): Promise<void> {
+    const montos = this.edicion()?.montos.map((m) => leerNumero(m) ?? 0) ?? [];
+    if (montos.some((m) => !(m > 0))) return this.error.set('Escribe todos los montos.');
+    const lineas = v.venta_lineas.map(({ producto_id, descripcion, kilos, precio_kg }, i) => ({
+      producto_id, descripcion, kilos, monto: montos[i],
+      // Si se cambió el total a mano, el precio por kilo ya no corresponde.
+      precio_kg: montos[i] === v.venta_lineas[i].monto ? precio_kg : null,
+    }));
+    this.error.set(null);
+    try {
+      const total = montos.reduce((a, m) => a + m, 0);
+      await this.api.editarVenta(v.id, { cliente_id: null, fecha: v.fecha, pasaje: 0, metodo: 'efectivo', pagado: total }, lineas);
+      this.edicion.set(null);
+      await this.cargar();
+    } catch (e) { this.mostrar(e); }
+  }
+
   async borrar(v: Venta): Promise<void> {
+    if (!confirm(`¿Eliminar la venta de ${soles(v.total)}?`)) return;
     try { await this.api.borrarVenta(v.id); await this.cargar(); } catch (e) { this.mostrar(e); }
   }
 
@@ -111,6 +146,7 @@ export class MenorPage implements OnInit {
     try {
       await this.api.crearVenta({ tipo: 'menor', cliente_id: null, fecha: this.hoy, pasaje: 0, total, pagado: total, metodo: 'efectivo' }, lineas);
       limpiar();
+      this.dia.set(this.hoy);
       this.ok.set(`Anotado: S/ ${plano(total)}`);
       setTimeout(() => this.ok.set(null), 2000);
       await this.cargar();
@@ -118,7 +154,7 @@ export class MenorPage implements OnInit {
   }
 
   private async cargar(): Promise<void> {
-    const v = await this.api.ventas(this.hoy, this.hoy, { origen: 'mercado', tipo: 'menor' });
+    const v = await this.api.ventas(this.dia(), this.dia(), { origen: 'mercado', tipo: 'menor' });
     this.ventas.set(v.reverse());
   }
   private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }

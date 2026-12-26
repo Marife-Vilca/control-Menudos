@@ -1,12 +1,13 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AvatarComponent } from '../../shared/components/avatar.component';
+import { OpcionCliente, SelectorClienteComponent } from '../../shared/components/selector-cliente.component';
 import { TicketManoComponent } from '../../shared/components/ticket-mano.component';
 import { ddmm, diaCorto, finMes, hoyISO, inicioMes, lunesDe, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, PagoCliente, Saldo, Venta } from '../mercado/mercado.service';
-import { armarTicket } from '../mercado/tickets';
+import { armarTicket, preguntaEliminar } from '../mercado/tickets';
 import { CamalService, Producto } from './camal.service';
 
 interface Linea { producto_id: number | null; nombre: string; descripcion: string | null; soles: string }
@@ -22,7 +23,7 @@ interface PreviewTicket {
 
 @Component({
   selector: 'app-camal-ventas',
-  imports: [FormsModule, AvatarComponent, TicketManoComponent],
+  imports: [FormsModule, AvatarComponent, SelectorClienteComponent, TicketManoComponent],
   templateUrl: './ventas.page.html',
   styleUrls: ['../mercado/mercado.scss', './ventas.page.scss'],
   host: { class: 'pantalla', role: 'main' },
@@ -148,7 +149,17 @@ export class VentasPage implements OnInit {
   totalTicket(v: Venta): number {
     return v.total + (v.anterior ?? 0);
   }
-  debeCamalCliente(id: number): number {
+  readonly opciones = computed<OpcionCliente[]>(() => this.clientes().map((c) => {
+    const debe = this.debeCamalCliente(c.id);
+    return { id: c.id, nombre: c.nombre, color: c.color, detalle: (c.paga === 'semana' ? 'cuenta semanal' : 'paga al día') + (debe > 0.004 ? ' · debe ' + soles(debe) : '') };
+  }));
+
+  elegirPorId(id: number): void {
+    const c = this.clientes().find((x) => x.id === id);
+    if (c) this.elegir(c);
+  }
+
+  private debeCamalCliente(id: number): number {
     return this.saldos()
       .filter((s) => s.cliente_id === id && s.origen === 'camal' && !s.reemplazada_por)
       .reduce((a, s) => a + s.debe, 0);
@@ -263,7 +274,6 @@ export class VentasPage implements OnInit {
   }
 
   editarTicket(v: Venta): void {
-    if (v.reemplazada_por) return;
     this.editandoId.set(v.id);
     this.cli.set(v.cliente_id);
     this.fecha.set(v.fecha);
@@ -281,6 +291,23 @@ export class VentasPage implements OnInit {
     this.error.set(null);
     this.listo.set(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Ticket en edición que ya se sumó a otro más nuevo. */
+  readonly sumadoEn = computed(() => this.ventas().find((v) => v.id === this.editandoId())?.reemplazada_por ?? null);
+
+  async eliminar(v: Venta): Promise<void> {
+    const pagado = v.pagado + this.pagosVentas().filter((p) => p.venta_id === v.id).reduce((a, p) => a + p.monto, 0);
+    if (!confirm(preguntaEliminar(v.id, this.totalTicket(v), pagado))) return;
+    this.error.set(null);
+    try {
+      await this.mercado.borrarVenta(v.id);
+      if (this.editandoId() === v.id) this.cancelarEdicion();
+      this.listo.set(`Ticket #${v.id} eliminado.`);
+      await this.cargarVentas();
+    } catch (e) {
+      this.mostrar(e);
+    }
   }
 
   cancelarEdicion(): void {
@@ -364,12 +391,7 @@ export class VentasPage implements OnInit {
     this.error.set(null);
     try {
       if (editId) {
-        await this.camal.actualizarVentaCamal(editId, this.fecha(), c.id, lineas, {
-          pasaje,
-          anterior,
-          total: totalHoy,
-          descuentos,
-        });
+        await this.mercado.editarVenta(editId, { cliente_id: c.id, fecha: this.fecha(), pasaje, anterior }, lineas, descuentos);
         this.listo.set(`Ticket #${editId} de ${c.nombre} actualizado.`);
         this.editandoId.set(null);
       } else {

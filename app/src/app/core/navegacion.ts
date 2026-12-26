@@ -1,11 +1,11 @@
 import { Rol } from './roles';
 
 export interface ItemMenu {
-  ruta: string;          // relativa a la sección del rol ('' = inicio)
+  ruta: string;
   texto: string;
   icono: string;
-  grupo?: string;        // en el menú del celular: título de grupo (AJUSTES, CONTROL)
-  insignia?: string;     // clave de un contador (ver InsigniasService)
+  grupo?: string;
+  insignia?: string;
 }
 
 export interface Tema {
@@ -53,7 +53,7 @@ export const SECCIONES: Record<Rol, SeccionRol> = {
       { ruta: 'mayor', texto: 'Venta por mayor', icono: 'mayor' },
       { ruta: 'menor', texto: 'Venta por menor', icono: 'menor' },
       { ruta: 'cuentas', texto: 'Cuentas y tickets', icono: 'cuentas' },
-      { ruta: 'compras', texto: 'Compras', icono: 'compras' },
+      { ruta: 'compras', texto: 'Compras Proveedor', icono: 'compras' },
       { ruta: 'gastos', texto: 'Gastos', icono: 'gastos' },
       { ruta: 'caja', texto: 'Caja', icono: 'caja' },
       { ruta: 'clientes', texto: 'Clientes', icono: 'clientes' },

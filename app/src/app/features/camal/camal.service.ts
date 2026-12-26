@@ -476,56 +476,6 @@ export class CamalService {
     }
     return v.id;
   }
-
-  async actualizarVentaCamal(
-    ventaId: number,
-    fecha: string,
-    clienteId: number,
-    lineas: { producto_id: number | null; descripcion?: string | null; kilos?: number | null; precio_kg?: number | null; monto: number }[],
-    extra: {
-      pasaje?: number;
-      anterior?: number;
-      total?: number;
-      descuentos?: { texto: string; monto: number }[];
-    } = {},
-  ): Promise<void> {
-    const pasaje = extra.pasaje ?? 0;
-    const anterior = extra.anterior ?? 0;
-    const descTotal = (extra.descuentos ?? []).reduce((a, d) => a + d.monto, 0);
-    const total = extra.total ?? Math.max(0, lineas.reduce((a, l) => a + l.monto, 0) + pasaje - descTotal);
-
-    this.ok(
-      await this.sb.from('ventas').update({
-        cliente_id: clienteId,
-        fecha,
-        pasaje,
-        anterior,
-        total,
-      }).eq('id', ventaId),
-      'actualizar la venta',
-    );
-    this.ok(await this.sb.from('venta_lineas').delete().eq('venta_id', ventaId), 'actualizar los productos');
-    if (lineas.length) {
-      this.ok(
-        await this.sb.from('venta_lineas').insert(lineas.map((l) => ({
-          venta_id: ventaId,
-          producto_id: l.producto_id,
-          descripcion: l.descripcion ?? null,
-          kilos: l.kilos ?? null,
-          precio_kg: l.precio_kg ?? null,
-          monto: l.monto,
-        }))),
-        'guardar los productos',
-      );
-    }
-    this.ok(await this.sb.from('venta_descuentos').delete().eq('venta_id', ventaId), 'actualizar los descuentos');
-    if (extra.descuentos?.length) {
-      this.ok(
-        await this.sb.from('venta_descuentos').insert(extra.descuentos.map((d) => ({ ...d, venta_id: ventaId }))),
-        'guardar los descuentos',
-      );
-    }
-  }
 }
 
 /** La orden más reciente de cada destinatario (la lista viene de la más nueva a la más vieja). */

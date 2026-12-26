@@ -59,7 +59,13 @@
           <button type="button" class="on" (click)="abrirPago()">Anotar pago</button>
         }
         <button type="button" (click)="imagen()">Cuenta en imagen</button>
+        @if (!pagando() && perdida()) {
+          <button type="button" (click)="saldar()">Saldar cuenta ({{ soles(perdida()) }})</button>
+        }
       </div>
+      @if (yapePendiente()) {
+        <p class="aviso-arena">Tiene un Yape por confirmar de {{ soles(yapePendiente()) }}. Confírmalo en Yapes antes de anotar otro pago.</p>
+      }
       @if (!pagables().length && a.ss.length) {
         <p class="aviso-arena">Las cuentas vencidas del camal ya no se pagan aquí; se sumarán como saldo anterior en el próximo día de camal.</p>
       }
@@ -72,6 +78,9 @@
           </div>
           <span class="sub sub--chico">Se descuenta primero de los días más antiguos.</span>
           <button type="button" class="btn btn--ancho" (click)="pagar()">Guardar pago</button>
+          @if (perdida()) {
+            <button type="button" class="btn btn--borde btn--ancho" (click)="saldar()">Saldar cuenta (pierde {{ soles(perdida()) }})</button>
+          }
         </section>
       }
     }

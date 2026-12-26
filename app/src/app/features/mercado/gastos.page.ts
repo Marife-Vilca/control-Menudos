@@ -22,12 +22,15 @@ export class GastosPage implements OnInit {
   readonly marcados = signal<Set<number>>(new Set());
   readonly otros = signal<{ cat: Cat; nombre: string; monto: number }[]>([]);
   readonly editando = signal(false);
+  readonly creando = signal(false);
   readonly semana = signal<Gasto[]>([]);
   readonly recien = signal(false);
   readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
   otroNombre = '';
   otroMonto = '';
+  nuevaNombre = '';
+  nuevaMonto = '';
   readonly soles = soles;
 
   readonly hoyLista = computed(() => this.semana().filter((g) => g.fecha === this.hoy).reverse());
@@ -57,14 +60,61 @@ export class GastosPage implements OnInit {
     this.marcados.set(s);
   }
 
-  async editar(a: Atajo, v: string): Promise<void> {
-    const n = leerNumero(v);
-    if (!n || n <= 0) return;
+  async renombrar(a: Atajo, input: HTMLInputElement): Promise<void> {
+    const nombre = input.value.trim();
+    if (!nombre) {
+      input.value = a.nombre ?? '';
+      return this.error.set('La tarjeta necesita un nombre.');
+    }
+    await this.cambiarTarjeta(a, { nombre });
+  }
+
+  async cambiarMonto(a: Atajo, input: HTMLInputElement): Promise<void> {
+    const monto = leerNumero(input.value);
+    if (!monto || monto <= 0) {
+      input.value = String(a.monto);
+      return this.error.set('Escribe un monto mayor que cero.');
+    }
+    await this.cambiarTarjeta(a, { monto });
+  }
+
+  async crearTarjeta(): Promise<void> {
+    const nombre = this.nuevaNombre.trim();
+    const monto = leerNumero(this.nuevaMonto);
+    if (!nombre || !monto || monto <= 0) return this.error.set('Escribe el nombre y el monto de la tarjeta.');
+    this.error.set(null);
+    const cat = this.cat();
     try {
-      await this.api.guardarAtajo(a.id, n);
-      const lista = this.atajos();
-      this.atajos.set({ ...lista, [this.cat()]: lista[this.cat()].map((x) => (x.id === a.id ? { ...x, monto: n } : x)) });
+      const orden = Math.max(0, ...this.atajos()[cat].map((x) => x.orden)) + 1;
+      const nueva = await this.api.crearAtajo({ tipo: cat, nombre, monto, orden });
+      this.ponerLista(cat, [...this.atajos()[cat], nueva]);
+      this.nuevaNombre = '';
+      this.nuevaMonto = '';
+      this.creando.set(false);
     } catch (e) { this.mostrar(e); }
+  }
+
+  async quitarTarjeta(a: Atajo): Promise<void> {
+    if (!confirm(`¿Quitar la tarjeta "${a.nombre}"? Los gastos ya guardados se mantienen.`)) return;
+    const cat = a.tipo as Cat;
+    try {
+      await this.api.borrarAtajo(a.id);
+      this.ponerLista(cat, this.atajos()[cat].filter((x) => x.id !== a.id));
+      if (this.marcados().has(a.id)) this.alternar(a);
+    } catch (e) { this.mostrar(e); }
+  }
+
+  private async cambiarTarjeta(a: Atajo, cambios: Partial<Pick<Atajo, 'nombre' | 'monto'>>): Promise<void> {
+    this.error.set(null);
+    const cat = a.tipo as Cat;
+    try {
+      await this.api.actualizarAtajo(a.id, cambios);
+      this.ponerLista(cat, this.atajos()[cat].map((x) => (x.id === a.id ? { ...x, ...cambios } : x)));
+    } catch (e) { this.mostrar(e); }
+  }
+
+  private ponerLista(cat: Cat, lista: Atajo[]): void {
+    this.atajos.update((t) => ({ ...t, [cat]: lista }));
   }
 
   agregarOtro(): void {

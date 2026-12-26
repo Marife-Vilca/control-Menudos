@@ -42,11 +42,14 @@
         @if (falta(y) > 0.004) {
           <span class="aviso-arena">Faltan {{ soles(falta(y)) }} para cerrar la venta.</span>
           <div class="metodos">
-            <button type="button" (click)="confirmar(y, 'queda_debiendo')">Queda debiendo</button>
-            <button type="button" class="on" (click)="confirmar(y, 'redondeado')">Redondear</button>
+            <button type="button" [class.on]="!sePuedeRedondear(y)" (click)="confirmar(y, 'queda_debiendo')">Queda debiendo</button>
+            @if (sePuedeRedondear(y)) { <button type="button" class="on" (click)="confirmar(y, 'redondeado')">Redondear</button> }
           </div>
         } @else {
           <button type="button" class="btn btn--ancho" (click)="confirmar(y)">✓ Confirmar</button>
+        }
+        @if (y.pendiente && !llegada(y)) {
+          <button type="button" class="btn btn--borde btn--chico" (click)="noLlego(y)">No llegó</button>
         }
       } @else {
         <span class="chip">✓ Confirmado{{ y.resultado === 'redondeado' ? ' · redondeado' : y.resultado === 'queda_debiendo' ? ' · queda debiendo' : '' }}</span>

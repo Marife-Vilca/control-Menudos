@@ -51,11 +51,11 @@ export class AdminService {
     return this.ok<{ fecha: string; piezas: number; motivo: string; productos: { nombre: string; precio_base: number } | null }[]>(r, 'cargar ajustes');
   }
   async ventasRedondeadas(desde: string, hasta: string) {
-    const r = await this.sb.from('venta_saldos').select('venta_id, fecha, total, pagado_total').gte('fecha', desde).lte('fecha', hasta).eq('debe', 0);
+    const r = await this.sb.from('venta_saldos').select('venta_id, fecha, total, anterior, pagado_total').gte('fecha', desde).lte('fecha', hasta).eq('debe', 0);
     const v = await this.sb.from('ventas').select('id').eq('redondeado', true).gte('fecha', desde).lte('fecha', hasta);
     const ids = new Set((this.ok<{ id: number }[]>(v, 'cargar ventas')).map((x) => x.id));
-    return this.ok<{ venta_id: number; fecha: string; total: number; pagado_total: number }[]>(r, 'cargar ventas')
-      .filter((x) => ids.has(x.venta_id)).map((x) => ({ ...x, perdido: Math.max(0, x.total - x.pagado_total) }));
+    return this.ok<{ venta_id: number; fecha: string; total: number; anterior: number; pagado_total: number }[]>(r, 'cargar ventas')
+      .filter((x) => ids.has(x.venta_id)).map((x) => ({ ...x, perdido: Math.max(0, x.total + x.anterior - x.pagado_total) }));
   }
   async cajas(desde: string, hasta: string) {
     const r = await this.sb.from('caja_diaria').select('fecha, nota').gte('fecha', desde).lte('fecha', hasta);

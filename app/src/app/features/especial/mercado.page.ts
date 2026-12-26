@@ -2,7 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { diaCorto, diaLargo, hoyISO, sumarDias } from '../../shared/fechas';
 import { soles } from '../../shared/numeros';
-import { Compra, MercadoService, PagoProveedor, ProveedorM, Venta } from '../mercado/mercado.service';
+import { movimientosCaja } from '../mercado/caja-movimientos';
+import { Compra, Gasto, MercadoService, PagoCliente, PagoProveedor, ProveedorM, Venta } from '../mercado/mercado.service';
 import { EspecialService } from './especial.service';
 
 type Revision = 'si_pago' | 'no_cuadra' | null;
@@ -25,6 +26,8 @@ export class RevisarMercadoPage implements OnInit {
   readonly provs = signal<ProveedorM[]>([]);
   readonly cajas = signal<CajaFila[]>([]);
   readonly ventas = signal<Venta[]>([]);
+  readonly pagosClientes = signal<PagoCliente[]>([]);
+  readonly gastos = signal<Gasto[]>([]);
   readonly abiertos = signal<Set<number>>(new Set());
   readonly error = signal<string | null>(null);
   readonly soles = soles;
@@ -42,7 +45,26 @@ export class RevisarMercadoPage implements OnInit {
   ].sort((a, b) => (a.revision ? 1 : 0) - (b.revision ? 1 : 0) || b.fecha.localeCompare(a.fecha)));
 
   nombreProv(id: number): string { return this.provs().find((p) => p.id === id)?.nombre ?? 'Proveedor'; }
-  vendio(fecha: string): number { return this.ventas().filter((v) => v.fecha === fecha).reduce((a, v) => a + v.pagado, 0); }
+  /** Entradas, salidas y diferencia de cada caja, por fecha. */
+  readonly resumenes = computed(() => new Map(this.cajas().map((c) => {
+    const delDia = <T extends { fecha: string }>(l: T[]) => l.filter((x) => x.fecha === c.fecha);
+    const gastos = delDia(this.gastos());
+    const compras = delDia(this.compras());
+    const pagosProveedores = delDia(this.pagosProv());
+    const movs = movimientosCaja({ ventas: delDia(this.ventas()), pagos: delDia(this.pagosClientes()), gastos, compras, pagosProveedores });
+    const deberia = c.sencillo_inicial + movs.reduce((a, m) => a + m.monto, 0);
+    const proveedores = [...compras.map((x) => ({ ...x, monto: x.pagado })), ...pagosProveedores]
+      .filter((x) => x.metodo === 'efectivo' && x.monto > 0);
+    return [c.fecha, {
+      movs, deberia,
+      diferencia: c.contado === null ? null : c.contado - deberia,
+      detalle: [
+        ...gastos.map((g) => ({ txt: g.descripcion ?? 'Gasto', monto: g.monto })),
+        ...proveedores.map((x) => ({ txt: 'A ' + this.nombreProv(x.proveedor_id), monto: x.monto })),
+      ],
+    }] as const;
+  })));
+  signo(n: number): string { return (n < -0.004 ? '− ' : '+ ') + soles(Math.abs(n)); }
   diaLargo = diaLargo;
 
   alternar(id: number): void {
@@ -67,11 +89,13 @@ export class RevisarMercadoPage implements OnInit {
   private async cargar(): Promise<void> {
     try {
       const hoy = hoyISO();
-      const [c, p, pr, cj, v] = await Promise.all([
+      const [c, p, pr, cj, v, pc, g] = await Promise.all([
         this.mercado.compras(this.desde, hoy), this.mercado.pagosProveedores(this.desde, hoy), this.mercado.proveedores(),
         this.api.cajas(this.desde), this.mercado.ventas(this.desde, hoy, { origen: 'mercado' }),
+        this.mercado.pagosClientes(this.desde, hoy), this.mercado.gastos(this.desde, hoy),
       ]);
       this.compras.set(c); this.pagosProv.set(p); this.provs.set(pr); this.cajas.set(cj); this.ventas.set(v);
+      this.pagosClientes.set(pc); this.gastos.set(g);
     } catch (e) { this.mostrar(e); }
   }
   private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }

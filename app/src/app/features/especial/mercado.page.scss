@@ -3,3 +3,7 @@
 .acciones { display: flex; gap: 8px; }
 .cajas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .caja { gap: 10px; &__cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } }
+.salida { color: #B42318; }
+.linea--corte { padding-top: 8px; border-top: 1px dashed var(--line); font-weight: 800; }
+.detalle { margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--line); font-size: 12px; color: #5B6178;
+  li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; } }

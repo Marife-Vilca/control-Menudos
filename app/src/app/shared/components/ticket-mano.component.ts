@@ -1,10 +1,14 @@
 import { Component, ElementRef, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { AvatarComponent } from './avatar.component';
 import { plano, soles } from '../numeros';
 
 export interface LineaTicket { monto: number; txt: string; kg?: string }
 export interface TotalTicket { txt: string; monto: string; tipo?: 'suma' | 'desc' | 'fuerte' }
 export interface EstadoTicket { txt: string; sub: string; monto: number }
+
+/** Un día dentro de un ticket de varias fechas. */
+export interface BloqueTicket { fecha: string; grupos: ReturnType<typeof agrupar>; totales: TotalTicket[] }
 
 /** Junta montos seguidos del mismo producto (sin kilos) bajo una llave, como la cuenta a mano. */
 export function agrupar(lineas: LineaTicket[]) {
@@ -20,7 +24,7 @@ export function agrupar(lineas: LineaTicket[]) {
 /** Ticket con letra de cuaderno: "COMERCIAL VIRGEN DE CHAPI". */
 @Component({
   selector: 'app-ticket-mano',
-  imports: [AvatarComponent],
+  imports: [AvatarComponent, NgTemplateOutlet],
   template: `
     <article class="tk" aria-label="Ticket">
       <span class="tk__marca">COMERCIAL VIRGEN DE CHAPI</span>
@@ -29,25 +33,40 @@ export function agrupar(lineas: LineaTicket[]) {
         <span class="tk__nombre">{{ nombre() }}</span>
         <div class="tk__meta"><span>{{ fecha() }}</span><span>{{ numero() }}</span></div>
       </div>
-      <div class="tk__lineas">
-        @for (g of grupos(); track $index) {
-          <div class="tk__grupo">
-            <div class="tk__montos">@for (m of g.montos; track $index) { <span>{{ m }}</span> }</div>
-            <span [class.tk__llave]="g.montos.length > 1"></span>
-            <span class="tk__txt">{{ g.txt }} @if (g.kg) { <small>{{ g.kg }}</small> }</span>
-          </div>
-        } @empty {
-          <span class="tk__vacio">Toca un producto para agregarlo</span>
-        }
-      </div>
-      <div class="tk__totales">
-        @for (t of totales(); track $index) {
-          <div class="tk__total" [class.tk__total--desc]="t.tipo === 'desc'">
-            <span class="tk__num" [class.tk__num--suma]="t.tipo === 'suma' || t.tipo === 'fuerte'" [class.tk__num--fuerte]="t.tipo === 'fuerte'">{{ t.monto }}</span>
-            <span></span><span>{{ t.txt }}</span>
-          </div>
-        }
-      </div>
+      @for (b of bloques(); track b.fecha) {
+        <section class="tk__dia" [attr.aria-label]="'Compra del ' + b.fecha">
+          <span class="tk__fecha">{{ b.fecha }}</span>
+          <ng-container [ngTemplateOutlet]="lineas" [ngTemplateOutletContext]="{ $implicit: b.grupos }" />
+          <ng-container [ngTemplateOutlet]="sumas" [ngTemplateOutletContext]="{ $implicit: b.totales }" />
+        </section>
+      } @empty {
+        <ng-container [ngTemplateOutlet]="lineas" [ngTemplateOutletContext]="{ $implicit: grupos(), vacio: !grupos().length && totales()[0]?.txt !== 'anterior' }" />
+      }
+      <ng-container [ngTemplateOutlet]="sumas" [ngTemplateOutletContext]="{ $implicit: totales() }" />
+
+      <ng-template #lineas let-lista let-vacio="vacio">
+        <div class="tk__lineas">
+          @for (g of lista; track $index) {
+            <div class="tk__grupo">
+              <div class="tk__montos">@for (m of g.montos; track $index) { <span>{{ m }}</span> }</div>
+              <span [class.tk__llave]="g.montos.length > 1"></span>
+              <span class="tk__txt">{{ g.txt }} @if (g.kg) { <small>{{ g.kg }}</small> }</span>
+            </div>
+          } @empty {
+            @if (vacio) { <span class="tk__vacio">Toca un producto para agregarlo</span> }
+          }
+        </div>
+      </ng-template>
+      <ng-template #sumas let-lista>
+        <div class="tk__totales">
+          @for (t of lista; track $index) {
+            <div class="tk__total" [class.tk__total--desc]="t.tipo === 'desc'">
+              <span class="tk__num" [class.tk__num--suma]="t.tipo === 'suma' || t.tipo === 'fuerte'" [class.tk__num--fuerte]="t.tipo === 'fuerte'">{{ t.monto }}</span>
+              <span></span><span>{{ t.txt }}</span>
+            </div>
+          }
+        </div>
+      </ng-template>
       @if (estado(); as e) {
         <div class="tk__estado" [class.tk__estado--debe]="e.monto > 0.004">
           <strong>{{ e.txt }}</strong><span>{{ e.sub }}</span><strong class="tk__estado-monto">{{ soles(e.monto) }}</strong>
@@ -67,6 +86,9 @@ export function agrupar(lineas: LineaTicket[]) {
     .tk__nombre { font-size: 19px; margin-right: auto; }
     .tk__meta { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; font-family: 'Plus Jakarta Sans', sans-serif; color: #5B6178; }
     .tk__lineas { display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+    .tk__dia { display: flex; flex-direction: column; gap: 8px; .tk__lineas { min-height: 0; } }
+    .tk__dia + .tk__dia { border-top: 1.5px dashed #D9D2C2; padding-top: 12px; }
+    .tk__fecha { align-self: flex-start; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
     .tk__grupo { display: grid; grid-template-columns: 112px 16px 1fr; column-gap: 10px; align-items: center; font-size: 17px; }
     .tk__montos { display: flex; flex-direction: column; align-items: flex-end; }
     .tk__llave { align-self: stretch; margin: 5px 0; border: 2px solid #1B1F33; border-left: 0; border-radius: 0 10px 10px 0; }
@@ -93,6 +115,8 @@ export class TicketManoComponent {
   readonly fecha = input('');
   readonly numero = input('');
   readonly grupos = input<ReturnType<typeof agrupar>>([]);
+  /** Con bloques, el ticket se muestra separado por fechas. */
+  readonly bloques = input<BloqueTicket[]>([]);
   readonly totales = input<TotalTicket[]>([]);
   readonly estado = input<EstadoTicket | null>(null);
   readonly soles = soles;

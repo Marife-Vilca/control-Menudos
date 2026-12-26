@@ -1,6 +1,9 @@
 .segmentado--doble { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .atajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.atajo-caja { display: flex; flex-direction: column; gap: 6px; }
+.atajo-editar { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 18px; background: var(--field); min-width: 0;
+  .ln-in { flex: 1 1 auto; width: 100%; }
+  &__fila { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+}
 .atajo {
   display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 10px 14px; border-radius: 18px; text-align: left;
   border: 1.5px solid var(--line); background: #FFFFFF; color: #1B1F33; cursor: pointer; font-family: inherit;
@@ -9,3 +12,4 @@
   &.on { border-color: var(--c); background: var(--cs); .atajo__check { background: var(--c); border-color: var(--c); color: #FFFFFF; } }
 }
 .pendiente { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--field); }
+.atajo--nuevo { justify-content: center; border-style: dashed; color: var(--cd); font-weight: 700; font-size: 14px; }

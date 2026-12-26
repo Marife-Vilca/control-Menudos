@@ -18,15 +18,36 @@
       <button type="button" role="tab" [class.on]="cat() === 'casa'" (click)="cat.set('casa')">Casa</button>
     </div>
     <div class="fila-paso"><span class="etiqueta paso__titulo">Marca los que pagaste</span>
-      <button type="button" class="btn btn--chico btn--borde" (click)="editando.set(!editando())">{{ editando() ? 'Listo' : 'Editar montos' }}</button></div>
+      <button type="button" class="btn btn--chico btn--borde" (click)="editando.set(!editando())">{{ editando() ? 'Listo' : 'Editar tarjetas' }}</button></div>
     <div class="atajos">
       @for (a of atajos()[cat()]; track a.id) {
-        <div class="atajo-caja">
+        @if (editando()) {
+          <div class="atajo-editar">
+            <input class="ln-in" aria-label="Nombre de la tarjeta" [value]="a.nombre" (change)="renombrar(a, $any($event.target))" />
+            <div class="atajo-editar__fila">
+              <span>S/</span><input class="ln-in" inputmode="decimal" [attr.aria-label]="'Monto de ' + a.nombre" [value]="a.monto" (change)="cambiarMonto(a, $any($event.target))" />
+              <button type="button" class="mini-btn" [attr.aria-label]="'Quitar tarjeta ' + a.nombre" (click)="quitarTarjeta(a)">✕</button>
+            </div>
+          </div>
+        } @else {
           <button type="button" class="atajo" [class.on]="marcados().has(a.id)" [attr.aria-pressed]="marcados().has(a.id)" (click)="alternar(a)">
             <span class="atajo__txt"><span>{{ a.nombre }}</span><small>{{ soles(a.monto) }}</small></span><span class="atajo__check" aria-hidden="true">✓</span>
           </button>
-          @if (editando()) { <input class="ln-in" inputmode="decimal" [attr.aria-label]="'Monto de ' + a.nombre" [value]="a.monto" (change)="editar(a, val($event))" /> }
-        </div>
+        }
+      }
+      @if (creando()) {
+        <form class="atajo-editar" (submit)="$event.preventDefault(); crearTarjeta()">
+          <input class="ln-in" placeholder="Nombre (ej. Gas)" aria-label="Nombre de la nueva tarjeta" [value]="nuevaNombre" (input)="nuevaNombre = val($event)" />
+          <div class="atajo-editar__fila">
+            <span>S/</span><input class="ln-in" inputmode="decimal" placeholder="0.00" aria-label="Monto de la nueva tarjeta" [value]="nuevaMonto" (input)="nuevaMonto = val($event)" />
+          </div>
+          <div class="atajo-editar__fila">
+            <button type="submit" class="btn btn--chico">Crear</button>
+            <button type="button" class="btn btn--chico btn--borde" (click)="creando.set(false)">Cancelar</button>
+          </div>
+        </form>
+      } @else {
+        <button type="button" class="atajo atajo--nuevo" (click)="creando.set(true)">+ Nueva tarjeta</button>
       }
     </div>
     <div class="ln__campos">

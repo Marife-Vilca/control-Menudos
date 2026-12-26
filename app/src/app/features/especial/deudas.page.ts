@@ -4,8 +4,10 @@ import { TicketManoComponent } from '../../shared/components/ticket-mano.compone
 import { ddmm, diaCorto, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
 import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, soles } from '../../shared/numeros';
-import { ClienteM, MercadoService, PagoCliente, Saldo, Venta } from '../mercado/mercado.service';
+import { MAX_REDONDEO } from '../../shared/reglas';
+import { ClienteM, MercadoService, PagoCliente, Saldo, Venta, YapePendiente } from '../mercado/mercado.service';
 import { armarTicket } from '../mercado/tickets';
+import { EspecialService } from './especial.service';
 
 interface TicketDetalle {
   ventaId: number;
@@ -23,6 +25,7 @@ interface TicketDetalle {
 })
 export class DeudasPage implements OnInit {
   private readonly api = inject(MercadoService);
+  private readonly especial = inject(EspecialService);
   private readonly hoja = viewChild<ElementRef<HTMLElement>>('hoja');
 
   readonly hoy = hoyISO();
@@ -30,6 +33,7 @@ export class DeudasPage implements OnInit {
   readonly clientes = signal<ClienteM[]>([]);
   readonly saldos = signal<Saldo[]>([]);
   readonly ventas = signal<Venta[]>([]);
+  readonly yapesPendientes = signal<YapePendiente[]>([]);
   readonly pagos = signal<PagoCliente[]>([]);
   readonly pagosVentas = signal<PagoCliente[]>([]);
   readonly sel = signal<number | null>(null);
@@ -60,6 +64,18 @@ export class DeudasPage implements OnInit {
     const a = this.actual();
     if (!a) return [];
     return a.ss.filter((s) => !this.vencioCamal(s));
+  });
+
+  readonly totalPagable = computed(() => this.pagables().reduce((a, s) => a + s.debe, 0));
+  readonly yapePendiente = computed(() => {
+    const id = this.actual()?.c?.id;
+    return this.yapesPendientes().filter((y) => y.cliente_id === id).reduce((a, y) => a + y.monto, 0);
+  });
+  /** Lo que se perdería si se salda ahora con el monto escrito (0 = no se puede saldar). */
+  readonly perdida = computed(() => {
+    const pago = this.pagando() ? leerNumero(this.monto()) ?? 0 : 0;
+    const falta = Math.round((this.totalPagable() - pago) * 100) / 100;
+    return falta > 0 && falta <= MAX_REDONDEO ? falta : 0;
   });
 
   readonly ticketsVisibles = computed<TicketDetalle[]>(() => {
@@ -103,8 +119,8 @@ export class DeudasPage implements OnInit {
   }
 
   abrirPago(): void {
-    const totalPagable = this.pagables().reduce((a, s) => a + s.debe, 0);
-    this.monto.set(totalPagable > 0 ? totalPagable.toFixed(2) : '');
+    const total = this.totalPagable();
+    this.monto.set(total > 0 ? total.toFixed(2) : '');
     this.pagando.set(!this.pagando());
   }
 
@@ -129,6 +145,22 @@ export class DeudasPage implements OnInit {
     } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo anotar.'); }
   }
 
+  async saldar(): Promise<void> {
+    const a = this.actual();
+    const perdida = this.perdida();
+    if (!a || !perdida) return;
+    const pago = this.pagando() ? leerNumero(this.monto()) ?? 0 : 0;
+    const detalle = pago > 0 ? `Se anota el pago de ${soles(pago)} y se` : 'Se';
+    if (!confirm(`${detalle} pierden ${soles(perdida)}. ¿Saldar la cuenta de ${a.c!.nombre}?`)) return;
+    this.error.set(null);
+    try {
+      const perdido = await this.especial.saldarCuenta(a.c!.id, pago, this.metodo());
+      this.ok.set(`Cuenta de ${a.c!.nombre} saldada. Pérdida: ${soles(perdido)}.`);
+      this.pagando.set(false);
+      await this.cargar();
+    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo saldar.'); }
+  }
+
   async imagen(): Promise<void> {
     const el = this.hoja()?.nativeElement;
     if (el) await guardarComoImagen(el, `deuda-${this.actual()?.c?.nombre ?? ''}`).catch(() => this.error.set('No se pudo crear la imagen.'));
@@ -139,7 +171,8 @@ export class DeudasPage implements OnInit {
     try {
       const [c, s, p] = await Promise.all([this.api.clientes(), this.api.saldos(), this.api.pagosClientes(this.lunes, sumarDias(this.lunes, 6))]);
       const ids = [...new Set(s.map((x) => x.venta_id))];
-      const [vs, pv] = await Promise.all([this.api.ventasPorIds(ids), this.api.pagosDeVentas(ids)]);
+      const [vs, pv, yp] = await Promise.all([this.api.ventasPorIds(ids), this.api.pagosDeVentas(ids), this.api.yapesPendientes()]);
+      this.yapesPendientes.set(yp);
       this.clientes.set(c);
       this.saldos.set(s);
       this.ventas.set(vs);

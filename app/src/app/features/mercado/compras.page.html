@@ -1,8 +1,12 @@
 <header class="cabecera">
-  <div class="cabecera__txt"><h1 class="titulo">Compras</h1><span class="sub">Lo que pides por mayor a otros puestos del mercado</span></div>
+  <div class="cabecera__txt"><h1 class="titulo">Compras Proveedor</h1><span class="sub">Lo que pides por mayor a otros puestos del mercado</span></div>
 </header>
 
 @if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
+@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
+@if (editandoId()) {
+  <div class="acciones-ticket"><strong>Editando una compra</strong><button type="button" class="btn btn--chico btn--borde" (click)="cancelarEdicion()">Cancelar edición</button></div>
+}
 
 <div class="dos">
   <div class="col">
@@ -86,7 +90,21 @@
       }
       <span class="sub sub--chico">{{ nota() }}</span>
       <div class="total-rol"><span>Le quedas debiendo</span><span>{{ soles(queda()) }}</span></div>
-      <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="guardar()">{{ guardando() ? 'Guardando…' : 'Guardar compra' }}</button>
+      <button type="button" class="btn btn--sombra btn--ancho" [disabled]="guardando()" (click)="guardar()">{{ guardando() ? 'Guardando…' : editandoId() ? 'Guardar cambios' : 'Guardar compra' }}</button>
     </div>
   </aside>
 </div>
+
+<section class="tarjeta">
+  <div class="fila-tarjeta"><h2>Compras anotadas</h2><input type="date" class="ln-in" aria-label="Ver día" [value]="dia()" [max]="hoy" (change)="verDia(val($event))" /></div>
+  @for (c of comprasDia(); track c.id) {
+    <div class="fila">
+      <app-avatar [nombre]="nombreProv(c.proveedor_id)" [tam]="34" />
+      <span class="fila__txt"><strong>{{ nombreProv(c.proveedor_id) }} · {{ soles(c.monto) }}</strong><br /><small class="muted">{{ c.compra_lineas.length }} cosa{{ c.compra_lineas.length === 1 ? '' : 's' }} · {{ c.debe > 0 ? 'debes ' + soles(c.debe) : 'pagado' }}{{ c.revision ? ' · revisada por Especial' : '' }}</small></span>
+      <span class="acciones-ticket">
+        @if (!c.revision) { <button type="button" class="btn btn--chico btn--borde" (click)="editar(c)">Editar</button> }
+        <button type="button" class="btn btn--chico btn--borde btn-eliminar" (click)="eliminar(c)">Eliminar</button>
+      </span>
+    </div>
+  } @empty { <p class="vacio">No hay compras el {{ diaCorto(dia()) }}.</p> }
+</section>

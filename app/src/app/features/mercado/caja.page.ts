@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { diaCorto, diaLargo, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
+import { movimientosCaja } from './caja-movimientos';
 import { Caja, MercadoService } from './mercado.service';
 
 @Component({
@@ -41,7 +42,7 @@ export class CajaPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [c, a, ventas, pagos, gastos, compras, pagosProv] = await Promise.all([
+      const [c, a, ventas, pagos, gastos, compras, pagosProveedores] = await Promise.all([
         this.api.caja(this.hoy), this.api.cajaAnterior(this.hoy),
         this.api.ventas(this.hoy, this.hoy, { origen: 'mercado' }), this.api.pagosClientes(this.hoy, this.hoy),
         this.api.gastos(this.hoy, this.hoy), this.api.compras(this.hoy, this.hoy), this.api.pagosProveedores(this.hoy, this.hoy),
@@ -56,19 +57,7 @@ export class CajaPage implements OnInit {
       } else if (a?.sencillo_manana) {
         this.inicio.set(a.sencillo_manana.toFixed(2));
       }
-      const ef = (m: string) => m === 'efectivo';
-      const menor = ventas.filter((v) => v.tipo === 'menor' && ef(v.metodo)).reduce((s, v) => s + v.pagado, 0);
-      const mayor = ventas.filter((v) => v.tipo === 'mayor' && ef(v.metodo)).reduce((s, v) => s + v.pagado, 0);
-      const cobros = pagos.filter((p) => ef(p.metodo)).reduce((s, p) => s + p.monto, 0);
-      const gas = gastos.reduce((s, g) => s + g.monto, 0);
-      const comp = compras.filter((c2) => ef(c2.metodo)).reduce((s, c2) => s + c2.pagado, 0) + pagosProv.filter((p) => ef(p.metodo)).reduce((s, p) => s + p.monto, 0);
-      this.movs.set([
-        { txt: 'Ventas por menor (efectivo)', monto: menor },
-        { txt: 'Ventas por mayor (efectivo)', monto: mayor },
-        { txt: 'Cobros de deudas (efectivo)', monto: cobros },
-        { txt: 'Gastos', monto: -gas },
-        { txt: 'Pagos a proveedores (efectivo)', monto: -comp },
-      ].filter((m) => Math.abs(m.monto) > 0.004));
+      this.movs.set(movimientosCaja({ ventas, pagos, gastos, compras, pagosProveedores }).filter((m) => Math.abs(m.monto) > 0.004));
     } catch (e) { this.mostrar(e); }
   }
 

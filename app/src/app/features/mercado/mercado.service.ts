@@ -37,6 +37,7 @@ export interface Venta {
   pagado: number;
   metodo: Metodo;
   cobrado?: boolean;
+  redondeado?: boolean;
   created_at: string;
   venta_lineas: (LineaVenta & { productos?: { nombre: string } | null })[];
   venta_descuentos: Descuento[];
@@ -55,10 +56,27 @@ export interface Saldo {
 }
 export interface PagoCliente { id: number; cliente_id: number; venta_id: number | null; fecha: string; monto: number; metodo: string }
 
+/** Yape anotado que Especial todavía no confirma. */
+export interface YapePendiente { id: number; cliente_id: number | null; venta_id: number | null; monto: number }
+
+/** Lo que se puede cambiar de un ticket. Sin `metodo`, la forma de pago no se toca. */
+export interface CambiosVenta {
+  cliente_id: number | null;
+  fecha: string;
+  pasaje: number;
+  anterior?: number;
+  metodo?: Metodo;
+  pagado?: number;
+}
+export type LineaCompra = { descripcion: string; kilos: number | null; precio_kg: number | null; monto: number };
+export interface DatosCompra {
+  proveedor_id: number; monto: number; pagado: number; metodo: Metodo; descuento: number; descuento_texto: string | null;
+}
+
 export interface ProveedorM { id: number; nombre: string; activo: boolean }
 export interface Compra {
   id: number; fecha: string; proveedor_id: number; monto: number; pagado: number; debe: number; metodo: Metodo;
-  descuento: number; descuento_texto: string | null; created_at: string;
+  descuento: number; descuento_texto: string | null; created_at: string; revision?: string | null;
   compra_lineas: { descripcion: string; kilos: number | null; precio_kg: number | null; monto: number }[];
 }
 export interface PagoProveedor { id: number; proveedor_id: number; fecha: string; monto: number; metodo: string }
@@ -184,8 +202,28 @@ export class MercadoService {
     if (descuentos.length) this.ok(await this.sb.from('venta_descuentos').insert(descuentos.map((d) => ({ ...d, venta_id: nueva.id }))), 'guardar los descuentos');
     return nueva.id;
   }
+  /** La base de datos recalcula deudas, pagos y cuentas sumadas. */
+  async editarVenta(id: number, c: CambiosVenta, lineas: LineaVenta[], descuentos: Descuento[] = []): Promise<void> {
+    this.rpc(await this.sb.rpc('editar_venta', {
+      p_venta: id, p_cliente: c.cliente_id, p_fecha: c.fecha, p_pasaje: c.pasaje, p_anterior: c.anterior ?? 0,
+      p_lineas: lineas, p_descuentos: descuentos, p_metodo: c.metodo ?? null, p_pagado: c.pagado ?? null,
+    }));
+  }
   async borrarVenta(id: number): Promise<void> {
-    this.ok(await this.sb.from('ventas').delete().eq('id', id), 'borrar la venta');
+    this.rpc(await this.sb.rpc('borrar_venta', { p_venta: id }));
+  }
+  /** Los mensajes de estas funciones ya vienen escritos para la usuaria. */
+  private rpc(r: { error: { message: string } | null }): void {
+    if (!r.error) return;
+    throw new Error(/schema cache|could not find/i.test(r.error.message)
+      ? 'Falta correr la migración 0020_editar_y_eliminar_tickets.sql en Supabase.'
+      : r.error.message);
+  }
+  /** El Yape pendiente que se anotó junto con la venta, si hay. */
+  async yapeAlVender(ventaId: number): Promise<number | null> {
+    const filas = this.ok<{ monto: number }[]>(
+      await this.sb.from('yapes').select('monto').eq('venta_id', ventaId).eq('pendiente', true).eq('al_vender', true), 'cargar el Yape');
+    return filas[0]?.monto ?? null;
   }
   async saldos(): Promise<Saldo[]> {
     return this.ok(await this.sb.from('venta_saldos').select('*').gt('debe', 0), 'cargar las deudas');
@@ -197,6 +235,10 @@ export class MercadoService {
   }
   async registrarPago(p: { cliente_id: number; venta_id: number | null; fecha: string; monto: number; metodo: 'yape' | 'efectivo' }): Promise<void> {
     this.ok(await this.sb.from('pagos_clientes').insert(p), 'registrar el pago');
+  }
+
+  async yapesPendientes(): Promise<YapePendiente[]> {
+    return this.ok(await this.sb.from('yapes').select('id, cliente_id, venta_id, monto').eq('pendiente', true), 'cargar los Yapes pendientes');
   }
 
   // ---------- Compras
@@ -218,9 +260,18 @@ export class MercadoService {
     return this.ok(await q, 'cargar pagos');
   }
   async crearCompra(c: { fecha: string; proveedor_id: number; monto: number; pagado: number; metodo: Metodo; descuento: number; descuento_texto: string | null },
-    lineas: { descripcion: string; kilos: number | null; precio_kg: number | null; monto: number }[]): Promise<void> {
+    lineas: LineaCompra[]): Promise<void> {
     const nueva = this.ok<{ id: number }>(await this.sb.from('compras_mercado').insert({ ...c, descripcion: lineas.map((l) => l.descripcion).join(', ') }).select('id').single(), 'guardar la compra');
     if (lineas.length) this.ok(await this.sb.from('compra_lineas').insert(lineas.map((l) => ({ ...l, compra_id: nueva.id }))), 'guardar la compra');
+  }
+  async editarCompra(id: number, c: DatosCompra, lineas: LineaCompra[]): Promise<void> {
+    this.rpc(await this.sb.rpc('editar_compra', {
+      p_compra: id, p_proveedor: c.proveedor_id, p_monto: c.monto, p_pagado: c.pagado, p_metodo: c.metodo,
+      p_descuento: c.descuento, p_descuento_texto: c.descuento_texto, p_lineas: lineas,
+    }));
+  }
+  async borrarCompra(id: number): Promise<void> {
+    this.ok(await this.sb.from('compras_mercado').delete().eq('id', id), 'borrar la compra');
   }
   async pagarProveedor(p: { proveedor_id: number; fecha: string; monto: number; metodo: 'yape' | 'efectivo' }): Promise<void> {
     this.ok(await this.sb.from('pagos_proveedores_mercado').insert(p), 'registrar el pago');
@@ -239,8 +290,14 @@ export class MercadoService {
   async atajos(tipo: Atajo['tipo']): Promise<Atajo[]> {
     return this.ok(await this.sb.from('atajos').select('*').eq('tipo', tipo).order('orden'), 'cargar atajos');
   }
-  async guardarAtajo(id: number, monto: number): Promise<void> {
-    this.ok(await this.sb.from('atajos').update({ monto }).eq('id', id), 'guardar el atajo');
+  async actualizarAtajo(id: number, cambios: Partial<Pick<Atajo, 'nombre' | 'monto'>>): Promise<void> {
+    this.ok(await this.sb.from('atajos').update(cambios).eq('id', id), 'guardar la tarjeta');
+  }
+  async crearAtajo(a: Pick<Atajo, 'tipo' | 'nombre' | 'monto' | 'orden'>): Promise<Atajo> {
+    return this.ok(await this.sb.from('atajos').insert(a).select('*').single(), 'crear la tarjeta');
+  }
+  async borrarAtajo(id: number): Promise<void> {
+    this.ok(await this.sb.from('atajos').delete().eq('id', id), 'quitar la tarjeta');
   }
   async caja(fecha: string): Promise<Caja | null> {
     return this.ok(await this.sb.from('caja_diaria').select('*').eq('fecha', fecha).maybeSingle(), 'cargar la caja');
@@ -259,7 +316,6 @@ export class MercadoService {
   }
 }
 
-/** Total de líneas, pasaje y descuentos. */
 export function totalVenta(v: Pick<Venta, 'venta_lineas' | 'venta_descuentos' | 'pasaje'>): number {
   return v.venta_lineas.reduce((a, l) => a + l.monto, 0) + v.pasaje - v.venta_descuentos.reduce((a, d) => a + d.monto, 0);
 }
