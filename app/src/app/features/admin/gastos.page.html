@@ -6,7 +6,6 @@
   </div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid">
   @for (k of kpis(); track k.txt) {

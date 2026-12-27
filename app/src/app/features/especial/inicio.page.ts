@@ -6,6 +6,7 @@ import { soles } from '../../shared/numeros';
 import { CamalService, GastoCamal, Jornada, OrdenPago, ultimasPorDestino } from '../camal/camal.service';
 import { Gasto, MercadoService, Saldo, Venta } from '../mercado/mercado.service';
 import { EspecialService, Yape } from './especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -17,6 +18,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
   host: { class: 'pantalla', role: 'main' },
 })
 export class EspecialInicioPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(EspecialService);
   private readonly mercado = inject(MercadoService);
   private readonly camal = inject(CamalService);
@@ -39,7 +41,6 @@ export class EspecialInicioPage implements OnInit {
   readonly porRevisar = signal(0);
   readonly cajasPend = signal(0);
   readonly mesAntDatos = signal({ ventas: 0, gastos: 0, lavado: 0 });
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
   readonly sumaYape = (a: number, y: Yape) => a + y.monto;
   readonly sumaSaldo = (a: number, s: Saldo) => a + s.debe;
@@ -115,6 +116,6 @@ export class EspecialInicioPage implements OnInit {
         gastos: ant(g).filter((x) => x.categoria === 'negocio').reduce((a, x) => a + x.monto, 0),
         lavado: ant(j).reduce((a, x) => a + x.menudos * x.tarifa, 0) + ant(gc).reduce((a, x) => a + x.monto, 0),
       });
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

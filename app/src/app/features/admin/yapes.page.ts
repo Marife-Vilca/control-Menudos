@@ -3,6 +3,7 @@ import { diaCorto, hoyISO, sumarDias } from '../../shared/fechas';
 import { soles } from '../../shared/numeros';
 import { ClienteM, MercadoService } from '../mercado/mercado.service';
 import { EspecialService, NotificacionYape } from '../especial/especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 /** Yapes que llegaron al celular de Especial y no se supo de quién eran. */
 @Component({
@@ -12,13 +13,12 @@ import { EspecialService, NotificacionYape } from '../especial/especial.service'
   host: { class: 'pantalla', role: 'main' },
 })
 export class AdminYapesPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(EspecialService);
   private readonly mercado = inject(MercadoService);
 
   readonly notifs = signal<NotificacionYape[]>([]);
   readonly clientes = signal<ClienteM[]>([]);
-  readonly error = signal<string | null>(null);
-  readonly aviso = signal<string | null>(null);
   readonly cargando = signal(true);
   readonly soles = soles;
 
@@ -35,24 +35,23 @@ export class AdminYapesPage implements OnInit {
 
   async esDe(n: NotificacionYape, v: string): Promise<void> {
     if (!v) return;
-    this.error.set(null);
     try {
       await this.api.asignarNotificacion(n.id, Number(v));
-      this.aviso.set(`Listo. La próxima vez reconozco a "${n.nombre_yape}" solo.`);
+      this.avisos.ok(`Listo. La próxima vez reconozco a "${n.nombre_yape}" solo.`);
       await this.cargar();
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); }
   }
 
   async ignorar(n: NotificacionYape): Promise<void> {
     try { await this.api.ignorarNotificacion(n.id); await this.cargar(); }
-    catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); }
+    catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); }
   }
 
   private async cargar(): Promise<void> {
     try {
       const [n, c] = await Promise.all([this.api.notificaciones(`${sumarDias(hoyISO(), -30)}T00:00:00`), this.mercado.clientes()]);
       this.notifs.set(n); this.clientes.set(c.filter((x) => x.activo));
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
     finally { this.cargando.set(false); }
   }
 }

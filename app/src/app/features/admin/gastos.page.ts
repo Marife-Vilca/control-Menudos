@@ -6,6 +6,7 @@ import { CamalService } from '../camal/camal.service';
 import { MercadoService } from '../mercado/mercado.service';
 import { cargarDatos } from './datos';
 import { Datos } from './finanzas';
+import { AvisosService } from '../../core/avisos.service';
 
 const COL = { casa: '#D9C29A', mercado: '#7A56E0', camal: '#2F6BDB' };
 
@@ -17,6 +18,7 @@ const COL = { casa: '#D9C29A', mercado: '#7A56E0', camal: '#2F6BDB' };
   host: { class: 'pantalla', role: 'main' },
 })
 export class AdminGastosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly mercado = inject(MercadoService);
   private readonly camal = inject(CamalService);
 
@@ -25,7 +27,6 @@ export class AdminGastosPage implements OnInit {
   readonly mesNombre = textoMes(this.hoy).split(' ')[0];
   readonly ver = signal<'sem' | 'mes'>('sem');
   readonly datos = signal<Datos | null>(null);
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
   readonly col = COL;
 
@@ -91,6 +92,6 @@ export class AdminGastosPage implements OnInit {
       const desde = this.lunes < inicioMes(this.hoy) ? this.lunes : inicioMes(this.hoy);
       const hasta = sumarDias(this.lunes, 6) > finMes(this.hoy) ? sumarDias(this.lunes, 6) : finMes(this.hoy);
       this.datos.set(await cargarDatos(this.mercado, this.camal, desde, hasta));
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

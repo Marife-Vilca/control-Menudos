@@ -1,7 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { Rol, puedeEntrar } from '../../core/roles';
+import { ultimaRuta } from '../../core/ultima-ruta';
 
 @Component({
   selector: 'app-login',
@@ -9,7 +11,7 @@ import { AuthService } from '../../core/auth.service';
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
-export class LoginPage {
+export class LoginPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -20,7 +22,15 @@ export class LoginPage {
   usuario = '';
   clave = '';
 
-  /** Cada persona entra directo a su rol; no tiene que elegirlo. */
+  async ngOnInit(): Promise<void> {
+    await this.auth.listo;
+    const rol = this.auth.rol();
+    if (!rol) return;
+    const ruta = ultimaRuta();
+    const seccion = ruta?.split(/[/?]/)[1] as Rol;
+    await this.router.navigateByUrl(ruta && puedeEntrar(rol, seccion) ? ruta : '/' + rol);
+  }
+
   async entrar(): Promise<void> {
     if (this.cargando()) return;
     if (!this.usuario.trim() || !this.clave) {

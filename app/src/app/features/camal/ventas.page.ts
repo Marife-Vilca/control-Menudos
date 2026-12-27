@@ -9,6 +9,8 @@ import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, PagoCliente, Saldo, Venta } from '../mercado/mercado.service';
 import { armarTicket, preguntaEliminar } from '../mercado/tickets';
 import { CamalService, Producto } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 interface Linea { producto_id: number | null; nombre: string; descripcion: string | null; soles: string }
 
@@ -29,6 +31,7 @@ interface PreviewTicket {
   host: { class: 'pantalla', role: 'main' },
 })
 export class VentasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
   private readonly mercado = inject(MercadoService);
   private readonly ticketCmp = viewChild<TicketManoComponent>('ticketNuevo');
@@ -53,8 +56,6 @@ export class VentasPage implements OnInit {
   readonly incluirAnterior = signal(true);
   readonly nuevoCli = signal(false);
   readonly preview = signal<PreviewTicket | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly listo = signal<string | null>(null);
   readonly enviando = signal(false);
   nombreNuevo = '';
 
@@ -181,6 +182,16 @@ export class VentasPage implements OnInit {
     return 'Esperando check';
   }
 
+  private readonly borrador = borrador('camal.ventas', {
+    cli: this.cli,
+    fecha: this.fecha,
+    lineas: this.lineas,
+    pasaje: this.pasaje,
+    anteriorManual: this.anteriorManual,
+    descs: this.descs,
+    incluirAnterior: this.incluirAnterior,
+  }, () => !this.editandoId());
+
   async ngOnInit(): Promise<void> {
     try {
       const [c, p] = await Promise.all([this.mercado.clientes(), this.camal.productos()]);
@@ -188,6 +199,7 @@ export class VentasPage implements OnInit {
       this.productos.set(p);
       const activos = c.filter((x) => x.activo);
       if (activos.length) this.elegir(activos[0]);
+      this.borrador.restaurar();
       await this.cargarVentas();
     } catch (e) {
       this.mostrar(e);
@@ -288,8 +300,6 @@ export class VentasPage implements OnInit {
       })),
     );
     this.descs.set(v.venta_descuentos.map((d) => ({ c: d.texto, m: d.monto.toFixed(2) })));
-    this.error.set(null);
-    this.listo.set(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -299,11 +309,10 @@ export class VentasPage implements OnInit {
   async eliminar(v: Venta): Promise<void> {
     const pagado = v.pagado + this.pagosVentas().filter((p) => p.venta_id === v.id).reduce((a, p) => a + p.monto, 0);
     if (!confirm(preguntaEliminar(v.id, this.totalTicket(v), pagado))) return;
-    this.error.set(null);
     try {
       await this.mercado.borrarVenta(v.id);
       if (this.editandoId() === v.id) this.cancelarEdicion();
-      this.listo.set(`Ticket #${v.id} eliminado.`);
+      this.avisos.ok(`Ticket #${v.id} eliminado.`);
       await this.cargarVentas();
     } catch (e) {
       this.mostrar(e);
@@ -318,14 +327,13 @@ export class VentasPage implements OnInit {
     this.anteriorManual.set('');
     const c = this.cliente();
     this.pasaje.set(c?.pasaje ? c.pasaje.toFixed(2) : '0.00');
-    this.error.set(null);
   }
 
   async imagen(): Promise<void> {
     const el = this.ticketCmp()?.el.nativeElement as HTMLElement | undefined;
     if (el) {
       await guardarComoImagen(el, `camal-venta-${this.cliente()?.nombre ?? ''}-${this.fecha()}`)
-        .catch(() => this.error.set('No se pudo crear la imagen.'));
+        .catch(() => this.avisos.error('No se pudo crear la imagen.'));
     }
   }
 
@@ -355,13 +363,13 @@ export class VentasPage implements OnInit {
     const pv = this.preview();
     if (el && pv) {
       await guardarComoImagen(el, `camal-${pv.nombre}-${pv.fecha.replace(/\//g, '-')}`)
-        .catch(() => this.error.set('No se pudo crear la imagen.'));
+        .catch(() => this.avisos.error('No se pudo crear la imagen.'));
     }
   }
 
   async enviar(): Promise<void> {
     const c = this.cliente();
-    if (!c) return this.error.set('Elige el cliente.');
+    if (!c) return this.avisos.error('Elige el cliente.');
     const lineas = this.lineas()
       .filter((l) => this.totalLinea(l) > 0)
       .map((l) => ({
@@ -384,15 +392,14 @@ export class VentasPage implements OnInit {
     const anterior = Math.round((antAuto + antManual) * 100) / 100;
 
     if (!lineas.length && anterior <= 0.004) {
-      return this.error.set('Agrega lo que lleva o el saldo anterior.');
+      return this.avisos.error('Agrega lo que lleva o el saldo anterior.');
     }
 
     this.enviando.set(true);
-    this.error.set(null);
     try {
       if (editId) {
         await this.mercado.editarVenta(editId, { cliente_id: c.id, fecha: this.fecha(), pasaje, anterior }, lineas, descuentos);
-        this.listo.set(`Ticket #${editId} de ${c.nombre} actualizado.`);
+        this.avisos.ok(`Ticket #${editId} de ${c.nombre} actualizado.`);
         this.editandoId.set(null);
       } else {
         const reemplazarIds = previas.map((s) => s.venta_id);
@@ -403,7 +410,7 @@ export class VentasPage implements OnInit {
           descuentos,
           reemplazarIds,
         });
-        this.listo.set(
+        this.avisos.ok(
           reemplazarIds.length
             ? `Ticket de ${c.nombre} enviado (${soles(totalHoy + anterior)}) con ${reemplazarIds.length} cuenta${reemplazarIds.length === 1 ? '' : 's'} anterior${reemplazarIds.length === 1 ? '' : 'es'} sumada${reemplazarIds.length === 1 ? '' : 's'}.`
             : `Cuenta de ${c.nombre} (${soles(totalHoy + anterior)}) enviada a Especial.`,
@@ -440,6 +447,6 @@ export class VentasPage implements OnInit {
   }
 
   private mostrar(e: unknown): void {
-    this.error.set(e instanceof Error ? e.message : 'Algo salió mal.');
+    this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.');
   }
 }

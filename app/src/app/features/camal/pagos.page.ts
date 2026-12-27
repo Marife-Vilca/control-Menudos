@@ -6,6 +6,8 @@ import { soles } from '../../shared/numeros';
 import {
   CamalService, DestinoOrden, DiaCamal, EstadoOrden, GastoCamal, Jornada, OrdenPago, Proveedor, Trabajador, costoDia,
 } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 type Ticket = 'prov' | 'lav' | 'mov' | 'desc';
 
@@ -32,6 +34,7 @@ interface FilaPago {
   host: { class: 'pantalla', role: 'main' },
 })
 export class PagosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
   private readonly ticketEl = viewChild<ElementRef<HTMLElement>>('hoja');
 
@@ -46,7 +49,6 @@ export class PagosPage implements OnInit {
   readonly ticket = signal<Ticket>('prov');
   readonly provSel = signal<number | null>(null);
   readonly trabSel = signal<number | null>(null);
-  readonly error = signal<string | null>(null);
   readonly ocupado = signal<string | null>(null);
 
   readonly soles = soles;
@@ -189,7 +191,15 @@ export class PagosPage implements OnInit {
     };
   });
 
+  private readonly borrador = borrador('camal.pagos', {
+    lunes: this.lunes,
+    ticket: this.ticket,
+    provSel: this.provSel,
+    trabSel: this.trabSel,
+  });
+
   async ngOnInit(): Promise<void> {
+    this.borrador.restaurar();
     await this.cargar();
   }
 
@@ -215,7 +225,6 @@ export class PagosPage implements OnInit {
   async darOrden(f: FilaPago): Promise<void> {
     if (f.estado !== 'por_ordenar' || f.total <= 0) return;
     this.ocupado.set(f.clave);
-    this.error.set(null);
     try {
       await this.camal.darOrden({
         fecha: this.lunes(), destinatario_tipo: f.destino, proveedor_id: f.proveedorId, trabajador_id: f.trabajadorId,
@@ -223,7 +232,7 @@ export class PagosPage implements OnInit {
       });
       await this.cargar();
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo dar la orden.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo dar la orden.');
     } finally {
       this.ocupado.set(null);
     }
@@ -235,12 +244,11 @@ export class PagosPage implements OnInit {
     try {
       await guardarComoImagen(el, `ticket-${this.ticket()}-${this.lunes()}`);
     } catch {
-      this.error.set('No se pudo crear la imagen del ticket.');
+      this.avisos.error('No se pudo crear la imagen del ticket.');
     }
   }
 
   private async cargar(): Promise<void> {
-    this.error.set(null);
     const desde = this.lunes();
     const hasta = this.domingo();
     try {
@@ -261,7 +269,7 @@ export class PagosPage implements OnInit {
       this.proveedores.set(prov);
       this.trabajadores.set(trab);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.');
     }
   }
 }

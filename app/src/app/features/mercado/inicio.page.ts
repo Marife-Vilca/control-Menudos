@@ -5,6 +5,7 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { deISO, diaCorto, finMes, hoyISO, inicioMes, lunesDe, sumarDias, textoMes, textoSemana } from '../../shared/fechas';
 import { soles, solesRedondo } from '../../shared/numeros';
 import { ClienteM, Gasto, MercadoService, Saldo, Venta } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-mercado-inicio',
@@ -14,6 +15,7 @@ import { ClienteM, Gasto, MercadoService, Saldo, Venta } from './mercado.service
   host: { class: 'pantalla', role: 'main' },
 })
 export class MercadoInicioPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
   protected readonly auth = inject(AuthService);
 
@@ -25,7 +27,6 @@ export class MercadoInicioPage implements OnInit {
   readonly clientes = signal<ClienteM[]>([]);
   readonly saldos = signal<Saldo[]>([]);
   readonly camal = signal({ semana: 0, mes: 0 });
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
 
   readonly desde = computed(() => (this.periodo() === 'semana' ? this.lunes : inicioMes(this.hoy)));
@@ -88,6 +89,6 @@ export class MercadoInicioPage implements OnInit {
       ]);
       this.ventas.set(v); this.gastos.set(g); this.clientes.set(c); this.saldos.set(s.filter((x) => x.origen === 'mercado'));
       this.camal.set({ semana: cs, mes: cm });
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

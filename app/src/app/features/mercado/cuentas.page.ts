@@ -7,6 +7,8 @@ import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, Compra, MercadoService, PagoCliente, PagoProveedor, ProveedorM, Saldo, Venta, YapePendiente } from './mercado.service';
 import { armarTicket, armarTicketSemanal, preguntaEliminar } from './tickets';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 type Tipo = 'dia' | 'semana' | 'prov';
 
@@ -34,6 +36,7 @@ interface Item {
   host: { class: 'pantalla', role: 'main' },
 })
 export class CuentasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -58,8 +61,6 @@ export class CuentasPage implements OnInit {
   readonly pagando = signal(false);
   readonly pagoMonto = signal('');
   readonly pagoMetodo = signal<'yape' | 'efectivo'>('efectivo');
-  readonly error = signal<string | null>(null);
-  readonly ok = signal<string | null>(null);
   readonly soles = soles;
 
   private cli = (id: number | null) => this.clientes().find((c) => c.id === id);
@@ -235,8 +236,16 @@ export class CuentasPage implements OnInit {
     return lista.find((i) => i.clave === this.sel()[this.tipo()]) ?? lista[0] ?? null;
   });
 
+  private readonly borrador = borrador('mercado.cuentas', {
+    tipo: this.tipo,
+    sel: this.sel,
+    dia: this.dia,
+  });
+
   async ngOnInit(): Promise<void> {
     const c = Number(this.route.snapshot.queryParamMap.get('cliente'));
+    // Desde "Ver cuenta" se muestra ese cliente; si no, se vuelve a donde estaba.
+    if (!c) this.borrador.restaurar();
     await this.cargar(c || null);
     if (c) {
       this.filtroCliente.set(c);
@@ -264,13 +273,12 @@ export class CuentasPage implements OnInit {
   async eliminar(v: Venta): Promise<void> {
     const pagado = v.pagado + this.pagosVentas().filter((p) => p.venta_id === v.id).reduce((a, p) => a + p.monto, 0);
     if (!confirm(preguntaEliminar(v.id, v.total, pagado))) return;
-    this.error.set(null);
     try {
       await this.api.borrarVenta(v.id);
       this.pagando.set(false);
-      this.ok.set(`Ticket #${v.id} eliminado.`);
+      this.avisos.ok(`Ticket #${v.id} eliminado.`);
       await this.cargar(this.filtroCliente());
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo eliminar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo eliminar.'); }
   }
 
   limpiarFiltro(): void {
@@ -291,8 +299,7 @@ export class CuentasPage implements OnInit {
   async pagar(): Promise<void> {
     const a = this.actual();
     const monto = leerNumero(this.pagoMonto());
-    if (!a || !monto || monto <= 0) return this.error.set('Escribe cuánto pagó.');
-    this.error.set(null);
+    if (!a || !monto || monto <= 0) return this.avisos.error('Escribe cuánto pagó.');
     try {
       if (a.pagar.tipo === 'prov') {
         await this.api.pagarProveedor({ proveedor_id: a.pagar.proveedorId, fecha: this.hoy, monto, metodo: this.pagoMetodo() });
@@ -310,16 +317,16 @@ export class CuentasPage implements OnInit {
         if (resto > 0.004) await this.api.registrarPago({ cliente_id: a.pagar.clienteId, venta_id: null, fecha: this.hoy, monto: Math.round(resto * 100) / 100, metodo: this.pagoMetodo() });
       }
       this.pagando.set(false);
-      this.ok.set(a.pagar.tipo === 'cliente' && this.pagoMetodo() === 'yape'
+      this.avisos.ok(a.pagar.tipo === 'cliente' && this.pagoMetodo() === 'yape'
         ? `Yape de ${soles(monto)} anotado. Se descuenta cuando Especial lo confirme.`
         : `Pago de ${soles(monto)} registrado.`);
       await this.cargar(this.filtroCliente());
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo registrar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo registrar.'); }
   }
 
   async imagen(): Promise<void> {
     const el = this.ticketCmp()?.el.nativeElement as HTMLElement | undefined;
-    if (el) await guardarComoImagen(el, `cuenta-${this.actual()?.nombre ?? ''}-${this.hoy}`).catch(() => this.error.set('No se pudo crear la imagen.'));
+    if (el) await guardarComoImagen(el, `cuenta-${this.actual()?.nombre ?? ''}-${this.hoy}`).catch(() => this.avisos.error('No se pudo crear la imagen.'));
   }
 
   private async cargar(clienteParam: number | null = null): Promise<void> {
@@ -361,6 +368,6 @@ export class CuentasPage implements OnInit {
       this.proveedores.set(p);
       this.compras.set(co);
       this.pagosProv.set(pp);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

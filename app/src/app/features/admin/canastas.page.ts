@@ -4,6 +4,7 @@ import { hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, Venta } from '../mercado/mercado.service';
 import { AdminService, Canasta, CanastaConfig } from './admin.service';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-admin-canastas',
@@ -13,6 +14,7 @@ import { AdminService, Canasta, CanastaConfig } from './admin.service';
   host: { class: 'pantalla', role: 'main' },
 })
 export class CanastasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly admin = inject(AdminService);
   private readonly mercado = inject(MercadoService);
 
@@ -23,8 +25,6 @@ export class CanastasPage implements OnInit {
   readonly guardadas = signal<Canasta[]>([]);
   readonly filtro = signal<'todos' | 'grande' | 'normal' | 'falta'>('todos');
   readonly guardando = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly aviso = signal<string | null>(null);
   readonly soles = soles;
   readonly plano = plano;
 
@@ -78,7 +78,7 @@ export class CanastasPage implements OnInit {
       ]);
       if (cfg) this.config.set(cfg);
       this.clientes.set(c); this.ventas.set(v); this.guardadas.set(g);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 
   cambiarConfig(campo: 'tope_grande' | 'costo_grande' | 'costo_normal', valor: string): void {
@@ -90,7 +90,7 @@ export class CanastasPage implements OnInit {
 
   /** Guarda la configuración y la lista (quién recibe cuál). */
   async guardarTodo(cambio?: { cliente_id: number; tipo: 'grande' | 'normal'; aMano: boolean }): Promise<void> {
-    this.guardando.set(true); this.error.set(null);
+    this.guardando.set(true);
     try {
       await this.admin.guardarConfig(this.config());
       const filas: Canasta[] = this.lista().map((x) => {
@@ -99,8 +99,8 @@ export class CanastasPage implements OnInit {
       });
       await this.admin.guardarCanastas(filas);
       this.guardadas.set(await this.admin.canastas(this.anio));
-      this.aviso.set('Guardado ✓');
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); }
+      this.avisos.ok('Guardado ✓');
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     finally { this.guardando.set(false); }
   }
 
@@ -115,7 +115,7 @@ export class CanastasPage implements OnInit {
     try {
       await this.admin.entregar(x.id, !x.entregada);
       this.guardadas.set(await this.admin.canastas(this.anio));
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     finally { this.guardando.set(false); }
   }
 }

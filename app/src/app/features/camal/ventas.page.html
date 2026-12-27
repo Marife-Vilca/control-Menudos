@@ -5,8 +5,6 @@
   </div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
 
 <section class="kpi-grid">
   <div class="kpi kpi--rol"><span class="kpi__label">Vendido esta semana</span><span class="kpi__valor">{{ soles(kpis().vendido) }}</span></div>

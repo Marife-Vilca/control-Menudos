@@ -5,6 +5,8 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { diaLargo, hoyISO } from '../../shared/fechas';
 import { fraccion, leerNumero } from '../../shared/numeros';
 import { CamalService, Cliente, Pedido, Producto } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 interface LineaEdit { id?: number; producto_id: number; pide: string; le_doy: number }
 
@@ -16,6 +18,7 @@ interface LineaEdit { id?: number; producto_id: number; pide: string; le_doy: nu
   host: { class: 'pantalla', role: 'main' },
 })
 export class RepartoPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
 
   readonly fecha = signal(hoyISO());
@@ -27,8 +30,6 @@ export class RepartoPage implements OnInit {
   readonly pedidos = signal<Pedido[]>([]);
   readonly cambios = signal<Record<number, number>>({});
   readonly nuevo = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly listo = signal<string | null>(null);
   readonly guardando = signal(false);
 
   nuevoCliente: number | null = null;
@@ -59,7 +60,17 @@ export class RepartoPage implements OnInit {
     return this.productos().find((p) => p.id === id)?.se_parte_en ?? 1;
   }
 
+  private readonly borrador = borrador('camal.reparto', {
+    fecha: this.fecha,
+    cambios: this.cambios,
+    nuevo: this.nuevo,
+    nuevoCliente: { leer: () => this.nuevoCliente, poner: (v: typeof this.nuevoCliente) => (this.nuevoCliente = v) },
+    nuevoNombre: { leer: () => this.nuevoNombre, poner: (v: typeof this.nuevoNombre) => (this.nuevoNombre = v) },
+    nuevasLineas: { leer: () => this.nuevasLineas, poner: (v: typeof this.nuevasLineas) => (this.nuevasLineas = v) },
+  });
+
   async ngOnInit(): Promise<void> {
+    this.borrador.restaurar();
     await this.cargar();
   }
 
@@ -110,7 +121,7 @@ export class RepartoPage implements OnInit {
         const c = await this.camal.crearCliente(this.nuevoNombre.trim());
         cid = c.id;
       }
-      if (!cid) return this.error.set('Elige o escribe el cliente.');
+      if (!cid) return this.avisos.error('Elige o escribe el cliente.');
       const lineas = this.nuevasLineas
         .map((l) => {
           const n = leerNumero(l.pide.replace(/kg/i, ''));
@@ -119,7 +130,7 @@ export class RepartoPage implements OnInit {
           return { producto_id: Number(l.producto_id), pide_cantidad: kilos ? null : n, pide_kg: kilos ? n : null, le_doy: kilos ? 0 : n };
         })
         .filter((x): x is NonNullable<typeof x> => !!x);
-      if (!lineas.length) return this.error.set('Escribe lo que pidió (ej. 2 o 1.5 kg).');
+      if (!lineas.length) return this.avisos.error('Escribe lo que pidió (ej. 2 o 1.5 kg).');
       await this.camal.crearPedido(this.fecha(), cid, lineas);
       this.nuevo.set(false);
       this.nuevoNombre = '';
@@ -135,7 +146,7 @@ export class RepartoPage implements OnInit {
       const lista = Object.entries(this.cambios()).map(([id, le_doy]) => ({ id: Number(id), le_doy }));
       await this.camal.guardarLeDoy(lista);
       this.cambios.set({});
-      this.listo.set('Reparto guardado.');
+      this.avisos.ok('Reparto guardado.');
       await this.cargar();
     } catch (e) {
       this.mostrar(e);
@@ -149,7 +160,6 @@ export class RepartoPage implements OnInit {
   }
 
   private async cargar(): Promise<void> {
-    this.error.set(null);
     try {
       const f = this.fecha();
       const [dias, prods, clientes, aj, ped, st] = await Promise.all([
@@ -169,6 +179,6 @@ export class RepartoPage implements OnInit {
   }
 
   private mostrar(e: unknown): void {
-    this.error.set(e instanceof Error ? e.message : 'Algo salió mal.');
+    this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.');
   }
 }

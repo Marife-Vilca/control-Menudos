@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ClienteM, MercadoLugar, MercadoService } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
 
 /** Los mercados donde se entrega: agregar, cambiar nombre, desactivar. */
 @Component({
@@ -11,6 +12,7 @@ import { ClienteM, MercadoLugar, MercadoService } from './mercado.service';
   host: { class: 'pantalla', role: 'main' },
 })
 export class MercadosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly mercados = signal<MercadoLugar[]>([]);
@@ -18,8 +20,6 @@ export class MercadosPage implements OnInit {
   readonly verActivos = signal(true);
   readonly nuevo = signal(false);
   readonly editando = signal<number | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly aviso = signal<string | null>(null);
   readonly guardando = signal(false);
   f = { nombre: '', nota: '' };
   e = { nombre: '', nota: '' };
@@ -33,23 +33,23 @@ export class MercadosPage implements OnInit {
 
   async crear(): Promise<void> {
     const nombre = this.f.nombre.trim();
-    if (!nombre) return this.error.set('Escribe el nombre del mercado.');
-    this.guardando.set(true); this.error.set(null);
+    if (!nombre) return this.avisos.error('Escribe el nombre del mercado.');
+    this.guardando.set(true);
     try {
       await this.api.crearMercado(nombre, this.f.nota.trim() || null);
-      this.aviso.set(`Listo: "${nombre}" ya se puede elegir en los clientes.`);
+      this.avisos.ok(`Listo: "${nombre}" ya se puede elegir en los clientes.`);
       this.f = { nombre: '', nota: '' };
       this.nuevo.set(false);
       await this.cargar();
     } catch (e) { this.mostrar(e); } finally { this.guardando.set(false); }
   }
 
-  editar(m: MercadoLugar): void { this.e = { nombre: m.nombre, nota: m.nota ?? '' }; this.editando.set(m.id); this.error.set(null); }
+  editar(m: MercadoLugar): void { this.e = { nombre: m.nombre, nota: m.nota ?? '' }; this.editando.set(m.id); }
 
   async guardarEdicion(m: MercadoLugar): Promise<void> {
     const nombre = this.e.nombre.trim();
-    if (!nombre) return this.error.set('El mercado necesita un nombre.');
-    this.guardando.set(true); this.error.set(null);
+    if (!nombre) return this.avisos.error('El mercado necesita un nombre.');
+    this.guardando.set(true);
     try {
       await this.api.actualizarMercado(m.id, { nombre, nota: this.e.nota.trim() || null });
       this.editando.set(null);
@@ -60,7 +60,7 @@ export class MercadosPage implements OnInit {
   async alternar(m: MercadoLugar): Promise<void> {
     try {
       await this.api.actualizarMercado(m.id, { activo: !m.activo });
-      this.aviso.set(m.activo ? `"${m.nombre}" ya no sale para elegir. Sus clientes lo siguen teniendo.` : `"${m.nombre}" se puede elegir otra vez.`);
+      this.avisos.ok(m.activo ? `"${m.nombre}" ya no sale para elegir. Sus clientes lo siguen teniendo.` : `"${m.nombre}" se puede elegir otra vez.`);
       await this.cargar();
     } catch (e) { this.mostrar(e); }
   }
@@ -71,5 +71,5 @@ export class MercadosPage implements OnInit {
       this.mercados.set(m); this.clientes.set(c);
     } catch (e) { this.mostrar(e); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

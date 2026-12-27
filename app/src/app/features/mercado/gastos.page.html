@@ -2,7 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Gastos</h1><span class="sub">{{ fechaTxt }}</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid" aria-label="Gastos de la semana">
   <div class="kpi kpi--rol"><span class="kpi__label">Negocio · semana</span><span class="kpi__valor">{{ soles(semNeg()) }}</span></div>
@@ -63,7 +62,6 @@
           {{ guardando() ? 'Guardando…' : 'Guardar ' + pend().length + ' gasto' + (pend().length === 1 ? '' : 's') }}</button>
       </div>
     }
-    @if (recien()) { <span class="aviso-rol" role="status">✓ Gastos guardados</span> }
   </section>
 
   <aside class="lado tarjeta">

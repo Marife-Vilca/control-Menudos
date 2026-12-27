@@ -1,7 +1,7 @@
 <header class="cabecera cabecera--abajo">
   <div class="cabecera__txt">
     <h1 class="titulo">Pesos de menudos</h1>
-    <span class="sub">Días guardados sin peso</span>
+    <span class="sub">Separados por día</span>
   </div>
   <div class="chips">
     <span class="chip chip--arena chip--grande">{{ conteo().sinPeso }} sin peso</span>
@@ -9,40 +9,83 @@
   </div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
+<div class="segmentado segmentado--gris filtro" role="group" aria-label="Qué días ver">
+  <button type="button" [class.on]="!todos()" [attr.aria-pressed]="!todos()" (click)="ver(false)">Sin peso</button>
+  <button type="button" [class.on]="todos()" [attr.aria-pressed]="todos()" (click)="ver(true)">Últimos 14 días</button>
+</div>
 
-@for (d of dias(); track d.id) {
-  <section class="tarjeta lote">
-    <div class="lote__cab">
-      <span class="lote__n"><span>{{ sinPeso(d).length }}</span><small>menudos</small></span>
-      <div class="lote__txt">
-        <span class="lote__prov">{{ d.proveedores?.nombre }}</span>
-        <span class="sub">{{ diaLargo(d.fecha) }}{{ d.especial ? ' · día especial' : '' }}</span>
-      </div>
-      <button type="button" class="btn" [class.btn--borde]="abierto() === d.id" [attr.aria-expanded]="abierto() === d.id" (click)="alternar(d)">
-        {{ abierto() === d.id ? 'Cerrar' : 'Agregar pesos' }}
-      </button>
-    </div>
-    @if (abierto() === d.id) {
-      <div class="lote__cuerpo">
-        <div class="casillas">
-          @for (m of sinPeso(d); track m.id) {
-            <label class="casilla">
-              <span>#{{ m.numero }}</span>
-              <input inputmode="decimal" placeholder="0.0" [attr.aria-label]="'Peso del menudo ' + m.numero" (input)="poner(m.id, $any($event.target).value)" />
-            </label>
+@for (g of grupos(); track g.fecha) {
+  <section class="grupo" [attr.aria-label]="diaLargo(g.fecha)">
+    <h2 class="grupo__fecha"><span>{{ diaLargo(g.fecha) }}</span></h2>
+
+    @for (d of g.dias; track d.id) {
+      <article class="tarjeta lote">
+        <div class="lote__cab">
+          <span class="lote__n"><span>{{ d.menudos.length }}</span><small>menudos</small></span>
+          <div class="lote__txt">
+            <span class="lote__prov">{{ d.proveedores?.nombre }}</span>
+            <span class="sub">
+              {{ sinPeso(d).length ? sinPeso(d).length + ' sin peso' : '✓ todos pesados' }}{{ d.especial ? ' · día especial' : '' }}
+            </span>
+          </div>
+          <button type="button" class="btn btn--borde" [attr.aria-expanded]="edicion()?.id === d.id" (click)="alternarEdicion(d)">
+            {{ edicion()?.id === d.id ? 'Cancelar' : 'Editar' }}
+          </button>
+          @if (sinPeso(d).length) {
+            <button type="button" class="btn" [class.btn--borde]="abierto() === d.id" [attr.aria-expanded]="abierto() === d.id" (click)="alternar(d)">
+              {{ abierto() === d.id ? 'Cerrar' : 'Agregar pesos' }}
+            </button>
           }
         </div>
-        <div class="lote__pie">
-          <span class="sub">{{ precio(d) }}</span>
-          <button type="button" class="btn" (click)="guardar(d)">Guardar pesos</button>
-        </div>
-      </div>
+
+        @if (edicion(); as e) {
+          @if (e.id === d.id) {
+            <div class="edicion">
+              <label class="edicion__campo">
+                <span>Fecha</span>
+                <input type="date" [value]="e.fecha" (change)="cambiarEdicion({ fecha: $any($event.target).value || e.fecha })" />
+              </label>
+              <div class="edicion__campo">
+                <span>Menudos</span>
+                <div class="pasos-n">
+                  <button type="button" aria-label="Quitar un menudo" (click)="cambiarEdicion({ cantidad: e.cantidad - 1 })">−</button>
+                  <strong aria-live="polite">{{ e.cantidad }}</strong>
+                  <button type="button" aria-label="Agregar un menudo" (click)="cambiarEdicion({ cantidad: e.cantidad + 1 })">+</button>
+                </div>
+              </div>
+              <button type="button" class="btn edicion__guardar" [disabled]="guardando()" (click)="guardarEdicion(d)">
+                {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+              </button>
+            </div>
+          }
+        }
+
+        @if (abierto() === d.id && sinPeso(d).length) {
+          <div class="lote__cuerpo">
+            <div class="casillas">
+              @for (m of sinPeso(d); track m.id) {
+                <label class="casilla">
+                  <span>#{{ m.numero }}</span>
+                  <input inputmode="decimal" placeholder="0.0" [value]="valores()[m.id] ?? ''" [attr.aria-label]="'Peso del menudo ' + m.numero"
+                         (input)="poner(m.id, $any($event.target).value)" />
+                </label>
+              }
+            </div>
+            <div class="lote__pie">
+              <span class="sub">{{ precio(d) }}</span>
+              <button type="button" class="btn" [disabled]="guardando()" (click)="guardar(d)">
+                {{ guardando() ? 'Guardando…' : 'Guardar pesos' }}
+              </button>
+            </div>
+          </div>
+        }
+      </article>
     }
   </section>
 } @empty {
   @if (!cargando()) {
-    <section class="tarjeta"><p class="vacio">✓ No hay menudos sin peso. Todo al día.</p></section>
+    <section class="tarjeta">
+      <p class="vacio">{{ todos() ? 'No hay días en las últimas dos semanas.' : '✓ No hay menudos sin peso. Todo al día.' }}</p>
+    </section>
   }
 }

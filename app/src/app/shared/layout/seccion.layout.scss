@@ -101,6 +101,7 @@
   background: var(--ct); border: 1.5px solid var(--ct); text-decoration: none;
   &.activo { background: var(--cta); border-color: var(--ctb); }
   &__icono { color: var(--cd); display: flex; flex: none; }
+  &--atajo { justify-content: center; min-height: 52px; color: var(--cd); font-weight: 800; border-color: var(--ctb); }
 }
 
 @media (max-width: 720px) {

@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { borrarBorradores } from './borrador';
 import { Rol, esRol } from './roles';
 import { SupabaseService } from './supabase.service';
+import { olvidarRuta } from './ultima-ruta';
 import { usuarioAEmail } from './usuario';
 
 export interface Perfil {
@@ -69,6 +71,9 @@ export class AuthService {
   }
 
   async salir(): Promise<void> {
+    // Al salir no queda nada a medias para quien entre después.
+    borrarBorradores();
+    olvidarRuta();
     this._perfil.set(null);
     if (this.supabase.configurado) {
       await this.supabase.client.auth.signOut();

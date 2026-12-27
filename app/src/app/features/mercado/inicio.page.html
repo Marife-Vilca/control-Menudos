@@ -7,7 +7,6 @@
   <a routerLink="/mercado/mayor" class="btn btn--sombra">+ Venta por mayor</a>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid kpi-grid--cinco" aria-label="Resumen">
   <div class="kpi kpi--rol"><span class="kpi__label">Ventas</span><span class="kpi__valor">{{ soles(k().total) }}</span><span class="kpi__sub">{{ k().sub }}</span></div>

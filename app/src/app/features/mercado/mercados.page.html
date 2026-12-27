@@ -7,8 +7,6 @@
   <button type="button" class="btn btn--sombra" [attr.aria-expanded]="nuevo()" (click)="nuevo.set(!nuevo())">+ Nuevo mercado</button>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
 
 @if (nuevo()) {
   <form class="tarjeta" (ngSubmit)="crear()">

@@ -10,8 +10,6 @@
   </button>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (listo()) { <p class="aviso-rol" role="status">✓ {{ listo() }}</p> }
 
 <section class="tarjeta tarjeta--rol llegada">
   <div class="llegada__txt"><span class="llegada__n">Llegaron {{ llegaron() }} menudos</span><span>De lo registrado en “Registrar día”</span></div>

@@ -5,6 +5,7 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { deISO, diaCorto, finMes, hoyISO, inicioMes, lunesDe, sumarDias, textoMes, textoSemana } from '../../shared/fechas';
 import { soles, solesRedondo } from '../../shared/numeros';
 import { CamalService, DiaCamal, GastoCamal, Jornada, OrdenPago, Proveedor, costoDia } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-camal-inicio',
@@ -14,6 +15,7 @@ import { CamalService, DiaCamal, GastoCamal, Jornada, OrdenPago, Proveedor, cost
   host: { class: 'pantalla', role: 'main' },
 })
 export class CamalInicioPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
   protected readonly auth = inject(AuthService);
 
@@ -27,7 +29,6 @@ export class CamalInicioPage implements OnInit {
   readonly ordenesSemana = signal<OrdenPago[]>([]);
   readonly anteriores = signal<OrdenPago[]>([]);
   readonly sinPesoTotal = signal(0);
-  readonly error = signal<string | null>(null);
 
   readonly soles = soles;
 
@@ -113,7 +114,7 @@ export class CamalInicioPage implements OnInit {
       this.anteriores.set(ant);
       this.sinPesoTotal.set(conteo.sinPeso);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.');
     }
   }
 }

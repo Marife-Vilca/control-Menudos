@@ -8,6 +8,7 @@ import { MAX_REDONDEO } from '../../shared/reglas';
 import { ClienteM, MercadoService, PagoCliente, Saldo, Venta, YapePendiente } from '../mercado/mercado.service';
 import { armarTicket } from '../mercado/tickets';
 import { EspecialService } from './especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 interface TicketDetalle {
   ventaId: number;
@@ -24,6 +25,7 @@ interface TicketDetalle {
   host: { class: 'pantalla', role: 'main' },
 })
 export class DeudasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
   private readonly especial = inject(EspecialService);
   private readonly hoja = viewChild<ElementRef<HTMLElement>>('hoja');
@@ -41,8 +43,6 @@ export class DeudasPage implements OnInit {
   readonly pagando = signal(false);
   readonly monto = signal('');
   readonly metodo = signal<'yape' | 'efectivo'>('efectivo');
-  readonly error = signal<string | null>(null);
-  readonly ok = signal<string | null>(null);
   readonly soles = soles;
 
   readonly lista = computed(() => {
@@ -128,8 +128,7 @@ export class DeudasPage implements OnInit {
     const a = this.actual();
     const ss = this.pagables();
     const m = leerNumero(this.monto());
-    if (!a || !ss.length || !m || m <= 0) return this.error.set('Escribe cuánto pagó.');
-    this.error.set(null);
+    if (!a || !ss.length || !m || m <= 0) return this.avisos.error('Escribe cuánto pagó.');
     try {
       let resto = m;
       for (const s of ss) {
@@ -139,10 +138,10 @@ export class DeudasPage implements OnInit {
         resto -= parte;
       }
       if (resto > 0.004) await this.api.registrarPago({ cliente_id: a.c!.id, venta_id: null, fecha: this.hoy, monto: Math.round(resto * 100) / 100, metodo: this.metodo() });
-      this.ok.set(`Pago de ${soles(m)} anotado a ${a.c!.nombre}.`);
+      this.avisos.ok(`Pago de ${soles(m)} anotado a ${a.c!.nombre}.`);
       this.pagando.set(false);
       await this.cargar();
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo anotar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo anotar.'); }
   }
 
   async saldar(): Promise<void> {
@@ -152,18 +151,17 @@ export class DeudasPage implements OnInit {
     const pago = this.pagando() ? leerNumero(this.monto()) ?? 0 : 0;
     const detalle = pago > 0 ? `Se anota el pago de ${soles(pago)} y se` : 'Se';
     if (!confirm(`${detalle} pierden ${soles(perdida)}. ¿Saldar la cuenta de ${a.c!.nombre}?`)) return;
-    this.error.set(null);
     try {
       const perdido = await this.especial.saldarCuenta(a.c!.id, pago, this.metodo());
-      this.ok.set(`Cuenta de ${a.c!.nombre} saldada. Pérdida: ${soles(perdido)}.`);
+      this.avisos.ok(`Cuenta de ${a.c!.nombre} saldada. Pérdida: ${soles(perdido)}.`);
       this.pagando.set(false);
       await this.cargar();
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo saldar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo saldar.'); }
   }
 
   async imagen(): Promise<void> {
     const el = this.hoja()?.nativeElement;
-    if (el) await guardarComoImagen(el, `deuda-${this.actual()?.c?.nombre ?? ''}`).catch(() => this.error.set('No se pudo crear la imagen.'));
+    if (el) await guardarComoImagen(el, `deuda-${this.actual()?.c?.nombre ?? ''}`).catch(() => this.avisos.error('No se pudo crear la imagen.'));
   }
 
   async ngOnInit(): Promise<void> { await this.cargar(); }
@@ -178,6 +176,6 @@ export class DeudasPage implements OnInit {
       this.ventas.set(vs);
       this.pagos.set(p);
       this.pagosVentas.set(pv);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

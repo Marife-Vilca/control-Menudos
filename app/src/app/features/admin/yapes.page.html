@@ -2,8 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Yapes del celular</h1><span class="sub">Los Yapes que llegaron al celular de Especial. Aquí dices de quién son los que no reconocí.</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
 
 <section class="kpi-grid">
   <div class="kpi kpi--rol"><span class="kpi__label">Sin dueño</span><span class="kpi__valor">{{ sinDueno().length }}</span><span class="kpi__sub">elige de quién es</span></div>

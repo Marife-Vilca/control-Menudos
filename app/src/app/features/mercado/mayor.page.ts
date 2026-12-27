@@ -9,6 +9,8 @@ import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { ClienteM, MercadoService, Metodo, Saldo } from './mercado.service';
 import { armarTicket } from './tickets';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 type ProductoLinea = Pick<Producto, 'nombre'> & { id: number | null };
 interface Linea { p: ProductoLinea; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
@@ -21,6 +23,7 @@ interface Linea { p: ProductoLinea; modo: 'monto' | 'kilo'; soles: string; kg: s
   host: { class: 'pantalla', role: 'main' },
 })
 export class MayorPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -45,7 +48,6 @@ export class MayorPage implements OnInit {
   readonly metodo = signal<Metodo>('no_pago');
   readonly pago = signal('');
   readonly numero = signal(1);
-  readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
 
   readonly cliente = computed(() => this.clientes().find((c) => c.id === this.cli()) ?? null);
@@ -102,6 +104,18 @@ export class MayorPage implements OnInit {
     return this.saldos().filter((s) => s.cliente_id === id).reduce((a, s) => a + s.debe, 0);
   }
 
+  private readonly borrador = borrador('mercado.mayor', {
+    cli: this.cli,
+    lineas: this.lineas,
+    pasaje: this.pasaje,
+    anteriorManual: this.anteriorManual,
+    guardarAnterior: this.guardarAnterior,
+    descs: this.descs,
+    incluirAnterior: this.incluirAnterior,
+    metodo: this.metodo,
+    pago: this.pago,
+  }, () => !this.editandoId());
+
   ngOnInit(): void {
     // La misma pantalla sirve para anotar y para editar (?editar=ID).
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef))
@@ -119,7 +133,10 @@ export class MayorPage implements OnInit {
       this.saldos.set(s);
       this.numero.set(v.length + 1);
       if (editar) await this.cargarEdicion(editar, c);
-      else if (this.clientes().length) this.elegir(this.clientes()[0]);
+      else {
+        if (this.clientes().length) this.elegir(this.clientes()[0]);
+        this.borrador.restaurar();
+      }
     } catch (e) { this.mostrar(e); }
   }
 
@@ -131,12 +148,11 @@ export class MayorPage implements OnInit {
     this.anteriorManual.set('');
     this.metodo.set('no_pago');
     this.pago.set('');
-    this.error.set(null);
   }
 
   private async cargarEdicion(id: number, clientes: ClienteM[]): Promise<void> {
     const [[v], yape] = await Promise.all([this.api.ventasPorIds([id]), this.api.yapeAlVender(id)]);
-    if (!v) return this.error.set('No encontré ese ticket.');
+    if (!v) return this.avisos.error('No encontré ese ticket.');
     // Un cliente desactivado igual debe aparecer al editar su ticket.
     const suyo = clientes.find((x) => x.id === v.cliente_id);
     if (suyo && !suyo.activo) this.clientes.update((l) => [suyo, ...l]);
@@ -187,19 +203,18 @@ export class MayorPage implements OnInit {
 
   async imagen(): Promise<void> {
     const el = this.ticketCmp()?.el.nativeElement as HTMLElement | undefined;
-    if (el) await guardarComoImagen(el, `venta-${this.cliente()?.nombre ?? ''}-${this.fecha()}`).catch(() => this.error.set('No se pudo crear la imagen.'));
+    if (el) await guardarComoImagen(el, `venta-${this.cliente()?.nombre ?? ''}-${this.fecha()}`).catch(() => this.avisos.error('No se pudo crear la imagen.'));
   }
 
   async guardar(): Promise<void> {
     const c = this.cliente();
-    if (!c) return this.error.set('Elige el cliente.');
+    if (!c) return this.avisos.error('Elige el cliente.');
     const lineas = this.lineas().filter((l) => this.totalLinea(l) > 0);
     const antManual = this.anteriorManualNum();
     const editId = this.editandoId();
     const anotarAnterior = !editId && this.guardarAnterior() && antManual > 0.004;
-    if (!lineas.length && !anotarAnterior) return this.error.set('Agrega lo que lleva con su monto o el saldo anterior.');
+    if (!lineas.length && !anotarAnterior) return this.avisos.error('Agrega lo que lleva con su monto o el saldo anterior.');
     this.guardando.set(true);
-    this.error.set(null);
     try {
       if (anotarAnterior) {
         const montoAnt = Math.round(antManual * 100) / 100;
@@ -221,10 +236,10 @@ export class MayorPage implements OnInit {
         if (editId) await this.api.editarVenta(editId, { cliente_id: c.id, fecha: this.fecha(), pasaje, ...pago }, detalle, descuentos);
         else await this.api.crearVenta({ tipo: 'mayor', cliente_id: c.id, fecha: this.hoy, pasaje, total, ...pago }, detalle, descuentos);
       }
-      this.anteriorManual.set('');
+      this.limpiar();
       await this.router.navigate(['/mercado/cuentas'], { queryParams: { cliente: c.id } });
     } catch (e) { this.mostrar(e); } finally { this.guardando.set(false); }
   }
 
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

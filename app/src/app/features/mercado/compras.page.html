@@ -2,8 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Compras Proveedor</h1><span class="sub">Lo que pides por mayor a otros puestos del mercado</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
 @if (editandoId()) {
   <div class="acciones-ticket"><strong>Editando una compra</strong><button type="button" class="btn btn--chico btn--borde" (click)="cancelarEdicion()">Cancelar edición</button></div>
 }

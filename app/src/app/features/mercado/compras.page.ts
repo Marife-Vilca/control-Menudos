@@ -6,6 +6,8 @@ import { diaCorto, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { Compra, MercadoService, Metodo, PagoProveedor, ProveedorM } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 interface Linea { nombre: string; modo: 'monto' | 'kilo'; soles: string; kg: string; precio: string }
 
@@ -17,6 +19,7 @@ interface Linea { nombre: string; modo: 'monto' | 'kilo'; soles: string; kg: str
   host: { class: 'pantalla', role: 'main' },
 })
 export class ComprasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
   private readonly router = inject(Router);
 
@@ -31,12 +34,10 @@ export class ComprasPage implements OnInit {
   readonly metodo = signal<Metodo>('no_pago');
   readonly pago = signal('');
   readonly nuevo = signal(false);
-  readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
   readonly editandoId = signal<number | null>(null);
   /** Día que se está mirando en la lista de compras. */
   readonly dia = signal(this.hoy);
-  readonly ok = signal<string | null>(null);
   readonly diaCorto = diaCorto;
   readonly comprasDia = computed(() => this.compras().filter((c) => c.fecha === this.dia()));
   nombreNuevo = '';
@@ -54,12 +55,22 @@ export class ComprasPage implements OnInit {
   readonly queda = computed(() => Math.max(0, this.total() + this.antes() - this.pagado()));
   readonly nota = computed(() => this.metodo() === 'efectivo' ? 'El efectivo sale de la caja de hoy.' : this.metodo() === 'yape' ? 'Pagaste con Yape.' : 'Queda como deuda con la fecha de hoy.');
 
+  private readonly borrador = borrador('mercado.compras', {
+    prov: this.prov,
+    lineas: this.lineas,
+    descs: this.descs,
+    metodo: this.metodo,
+    pago: this.pago,
+    dia: this.dia,
+  }, () => !this.editandoId());
+
   async ngOnInit(): Promise<void> {
     try {
       const [p, pr] = await Promise.all([this.api.proveedores(), this.api.productos()]);
       this.provs.set(p);
       this.productos.set(pr.filter((x) => x.activo));
       if (p.length) this.prov.set(p[0].id);
+      this.borrador.restaurar();
       await this.cargarDeudas();
     } catch (e) { this.mostrar(e); }
   }
@@ -89,7 +100,6 @@ export class ComprasPage implements OnInit {
     this.descs.set(c.descuento > 0 ? [{ c: c.descuento_texto ?? '', m: c.descuento.toFixed(2) }] : []);
     this.metodo.set(c.pagado > 0 ? c.metodo : 'no_pago');
     this.pago.set(c.pagado > 0 ? c.pagado.toFixed(2) : '');
-    this.error.set(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -98,16 +108,14 @@ export class ComprasPage implements OnInit {
     this.lineas.set([]);
     this.descs.set([]);
     this.elegirMetodo('no_pago');
-    this.error.set(null);
   }
 
   async eliminar(c: Compra): Promise<void> {
     if (!confirm(`¿Eliminar la compra de ${soles(c.monto)} a ${this.nombreProv(c.proveedor_id)}? Los pagos a cuenta que anotaste aparte se mantienen.`)) return;
-    this.error.set(null);
     try {
       await this.api.borrarCompra(c.id);
       if (this.editandoId() === c.id) this.cancelarEdicion();
-      this.ok.set('Compra eliminada.');
+      this.avisos.ok('Compra eliminada.');
       await this.cargarDeudas();
     } catch (e) { this.mostrar(e); }
   }
@@ -126,11 +134,10 @@ export class ComprasPage implements OnInit {
 
   async guardar(): Promise<void> {
     const p = this.provActual();
-    if (!p) return this.error.set('Elige a quién le compraste.');
+    if (!p) return this.avisos.error('Elige a quién le compraste.');
     const lineas = this.lineas().filter((l) => this.totalLinea(l) > 0);
-    if (!lineas.length) return this.error.set('Agrega lo que compraste con su monto.');
+    if (!lineas.length) return this.avisos.error('Agrega lo que compraste con su monto.');
     this.guardando.set(true);
-    this.error.set(null);
     try {
       const descs = this.descs().filter((d) => (leerNumero(d.m) ?? 0) > 0);
       const datos = {
@@ -142,7 +149,7 @@ export class ComprasPage implements OnInit {
       if (editId) {
         await this.api.editarCompra(editId, datos, detalle);
         this.cancelarEdicion();
-        this.ok.set('Compra actualizada.');
+        this.avisos.ok('Compra actualizada.');
         await this.cargarDeudas();
         return;
       }
@@ -152,6 +159,7 @@ export class ComprasPage implements OnInit {
       if (extra > 0.004 && this.metodo() !== 'no_pago') {
         await this.api.pagarProveedor({ proveedor_id: p.id, fecha: this.hoy, monto: Math.round(extra * 100) / 100, metodo: this.metodo() as 'yape' | 'efectivo' });
       }
+      this.cancelarEdicion();
       await this.router.navigate(['/mercado/cuentas']);
     } catch (e) { this.mostrar(e); } finally { this.guardando.set(false); }
   }
@@ -161,5 +169,5 @@ export class ComprasPage implements OnInit {
     this.compras.set(c);
     this.pagos.set(pg);
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

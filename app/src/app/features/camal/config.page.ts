@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { leerNumero, soles } from '../../shared/numeros';
 import { CamalService, ClaveTarifa, Proveedor, Tarifas, Trabajador } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
 
 const COLORES = [
   { c: '#2BB3A6', n: 'turquesa' }, { c: '#D9619F', n: 'rosa' }, { c: '#D8A928', n: 'mostaza' },
@@ -17,14 +18,13 @@ const COLORES = [
   host: { class: 'pantalla', role: 'main' },
 })
 export class ConfigPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
 
   readonly colores = COLORES;
   readonly proveedores = signal<Proveedor[]>([]);
   readonly trabajadores = signal<Trabajador[]>([]);
   readonly tarifas = signal<Tarifas>({ mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 });
-  readonly error = signal<string | null>(null);
-  readonly guardado = signal<string | null>(null);
   readonly guardando = signal(false);
   readonly nuevoProv = signal(false);
   readonly nuevoTrab = signal(false);
@@ -64,8 +64,8 @@ export class ConfigPage implements OnInit {
     const precio = leerNumero(this.prov.precio);
     const agua = leerNumero(this.prov.agua) ?? 0;
     const lavador = leerNumero(this.prov.lavador);
-    if (!nombre) return this.error.set('Escribe el nombre del proveedor.');
-    if (precio === null || precio < 0) return this.error.set('Escribe el precio por kilo.');
+    if (!nombre) return this.avisos.error('Escribe el nombre del proveedor.');
+    if (precio === null || precio < 0) return this.avisos.error('Escribe el precio por kilo.');
     await this.hacer(async () => {
       await this.camal.crearProveedor({
         nombre, color: this.prov.color, precio_kg: precio, agua_por_menudo: agua,
@@ -86,7 +86,6 @@ export class ConfigPage implements OnInit {
       color: p.color ?? COLORES[0].c,
       activo: p.activo,
     };
-    this.error.set(null);
   }
 
   cancelarEdicionProveedor(): void {
@@ -98,10 +97,10 @@ export class ConfigPage implements OnInit {
     const precio = leerNumero(this.provEd.precio);
     const agua = leerNumero(this.provEd.agua) ?? 0;
     const lavador = leerNumero(this.provEd.lavador);
-    if (!nombre) return this.error.set('Escribe el nombre del proveedor.');
-    if (precio === null || precio < 0) return this.error.set('Escribe un precio por kilo válido.');
-    if (agua < 0) return this.error.set('El costo del agua no puede ser negativo.');
-    if (lavador !== null && lavador < 0) return this.error.set('La tarifa del lavador no puede ser negativa.');
+    if (!nombre) return this.avisos.error('Escribe el nombre del proveedor.');
+    if (precio === null || precio < 0) return this.avisos.error('Escribe un precio por kilo válido.');
+    if (agua < 0) return this.avisos.error('El costo del agua no puede ser negativo.');
+    if (lavador !== null && lavador < 0) return this.avisos.error('La tarifa del lavador no puede ser negativa.');
 
     await this.hacer(async () => {
       await this.camal.actualizarProveedor(p.id, {
@@ -120,7 +119,7 @@ export class ConfigPage implements OnInit {
   // ---------- Trabajadores
   async crearTrabajador(): Promise<void> {
     const nombre = this.trab.nombre.trim();
-    if (!nombre) return this.error.set('Escribe el nombre del trabajador.');
+    if (!nombre) return this.avisos.error('Escribe el nombre del trabajador.');
     await this.hacer(async () => {
       await this.camal.crearTrabajador({
         nombre, tarifa_camal: leerNumero(this.trab.camal) ?? 0, tarifa_chacra: leerNumero(this.trab.chacra) ?? 0,
@@ -137,7 +136,6 @@ export class ConfigPage implements OnInit {
       camal: t.tarifa_camal.toFixed(2),
       chacra: t.tarifa_chacra.toFixed(2),
     };
-    this.error.set(null);
   }
 
   cancelarEdicionTrabajador(): void {
@@ -148,9 +146,9 @@ export class ConfigPage implements OnInit {
     const nombre = this.trabEd.nombre.trim();
     const camal = leerNumero(this.trabEd.camal);
     const chacra = leerNumero(this.trabEd.chacra);
-    if (!nombre) return this.error.set('Escribe el nombre del trabajador.');
+    if (!nombre) return this.avisos.error('Escribe el nombre del trabajador.');
     if (camal === null || camal < 0 || chacra === null || chacra < 0) {
-      return this.error.set('Escribe tarifas válidas.');
+      return this.avisos.error('Escribe tarifas válidas.');
     }
     await this.hacer(async () => {
       await this.camal.actualizarTrabajador(t.id, { nombre, tarifa_camal: camal, tarifa_chacra: chacra });
@@ -167,7 +165,6 @@ export class ConfigPage implements OnInit {
       descarne_por_cabeza: t.descarne_por_cabeza.toFixed(2),
     };
     this.editTarifas.set(true);
-    this.error.set(null);
   }
 
   async guardarTarifas(): Promise<void> {
@@ -175,7 +172,7 @@ export class ConfigPage implements OnInit {
     const nuevos: Record<ClaveTarifa, number> = { mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 };
     for (const k of claves) {
       const n = leerNumero(this.tarifasEd[k]);
-      if (n === null || n < 0) return this.error.set('Revisa las tarifas: no pueden estar vacías ni ser negativas.');
+      if (n === null || n < 0) return this.avisos.error('Revisa las tarifas: no pueden estar vacías ni ser negativas.');
       nuevos[k] = n;
     }
     await this.hacer(async () => {
@@ -189,12 +186,10 @@ export class ConfigPage implements OnInit {
   }
 
   private async hacer(accion: () => Promise<void>, ok: string): Promise<void> {
-    this.error.set(null);
     this.guardando.set(true);
     try {
       await accion();
-      this.guardado.set(ok);
-      setTimeout(() => this.guardado.set(null), 2500);
+      this.avisos.ok(ok);
       await this.cargar();
     } catch (e) {
       this.mostrarError(e);
@@ -204,6 +199,6 @@ export class ConfigPage implements OnInit {
   }
 
   private mostrarError(e: unknown): void {
-    this.error.set(e instanceof Error ? e.message : 'Algo salió mal.');
+    this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.');
   }
 }

@@ -3,6 +3,8 @@ import { diaCorto, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { Atajo, MercadoService, Venta } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 type Modo = 'soles' | 'kilo' | 'varias';
 
@@ -13,6 +15,7 @@ type Modo = 'soles' | 'kilo' | 'varias';
   host: { class: 'pantalla', role: 'main' },
 })
 export class MenorPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly hoy = hoyISO();
@@ -29,8 +32,6 @@ export class MenorPage implements OnInit {
   /** Día que se está mirando en la lista. */
   readonly dia = signal(this.hoy);
   readonly edicion = signal<{ id: number; montos: string[] } | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly ok = signal<string | null>(null);
 
   readonly soles = soles;
   readonly diaCorto = diaCorto;
@@ -39,6 +40,16 @@ export class MenorPage implements OnInit {
   readonly vTotal = computed(() => this.carrito().reduce((a, c) => a + (leerNumero(c.soles) ?? 0), 0));
   readonly totalDia = computed(() => this.ventas().reduce((a, v) => a + v.total, 0));
 
+  private readonly borrador = borrador('mercado.menor', {
+    modo: this.modo,
+    display: this.display,
+    prodKilo: this.prodKilo,
+    kKg: this.kKg,
+    kPrecio: this.kPrecio,
+    carrito: this.carrito,
+    dia: this.dia,
+  });
+
   async ngOnInit(): Promise<void> {
     try {
       const [r, p] = await Promise.all([this.api.atajos('menor'), this.api.productos()]);
@@ -46,6 +57,7 @@ export class MenorPage implements OnInit {
       this.productos.set(p.filter((x) => x.activo));
       const porKilo = this.productos().find((x) => x.cobra_por === 'kilo') ?? this.productos()[0] ?? null;
       this.elegirKilo(porKilo);
+      this.borrador.restaurar();
       await this.cargar();
     } catch (e) { this.mostrar(e); }
   }
@@ -89,7 +101,7 @@ export class MenorPage implements OnInit {
   anotarKilo(): Promise<void> {
     const p = this.prodKilo();
     const n = Math.round(this.kTotal() * 100) / 100;
-    if (!p) return Promise.resolve(this.error.set('Elige el producto.'));
+    if (!p) return Promise.resolve(this.avisos.error('Elige el producto.'));
     return this.anotar(n, [{ producto_id: p.id, descripcion: null, kilos: leerNumero(this.kKg()), precio_kg: leerNumero(this.kPrecio()), monto: n }], () => this.kKg.set(''));
   }
 
@@ -114,13 +126,12 @@ export class MenorPage implements OnInit {
 
   async guardarEdicion(v: Venta): Promise<void> {
     const montos = this.edicion()?.montos.map((m) => leerNumero(m) ?? 0) ?? [];
-    if (montos.some((m) => !(m > 0))) return this.error.set('Escribe todos los montos.');
+    if (montos.some((m) => !(m > 0))) return this.avisos.error('Escribe todos los montos.');
     const lineas = v.venta_lineas.map(({ producto_id, descripcion, kilos, precio_kg }, i) => ({
       producto_id, descripcion, kilos, monto: montos[i],
       // Si se cambió el total a mano, el precio por kilo ya no corresponde.
       precio_kg: montos[i] === v.venta_lineas[i].monto ? precio_kg : null,
     }));
-    this.error.set(null);
     try {
       const total = montos.reduce((a, m) => a + m, 0);
       await this.api.editarVenta(v.id, { cliente_id: null, fecha: v.fecha, pasaje: 0, metodo: 'efectivo', pagado: total }, lineas);
@@ -141,14 +152,12 @@ export class MenorPage implements OnInit {
   quitarCarrito(i: number): void { this.carrito.set(this.carrito().filter((_, j) => j !== i)); }
 
   private async anotar(total: number, lineas: Parameters<MercadoService['crearVenta']>[1], limpiar: () => void): Promise<void> {
-    if (!(total > 0)) return this.error.set('Escribe el monto.');
-    this.error.set(null);
+    if (!(total > 0)) return this.avisos.error('Escribe el monto.');
     try {
       await this.api.crearVenta({ tipo: 'menor', cliente_id: null, fecha: this.hoy, pasaje: 0, total, pagado: total, metodo: 'efectivo' }, lineas);
       limpiar();
       this.dia.set(this.hoy);
-      this.ok.set(`Anotado: S/ ${plano(total)}`);
-      setTimeout(() => this.ok.set(null), 2000);
+      this.avisos.ok(`Anotado: S/ ${plano(total)}`);
       await this.cargar();
     } catch (e) { this.mostrar(e); }
   }
@@ -157,5 +166,5 @@ export class MenorPage implements OnInit {
     const v = await this.api.ventas(this.dia(), this.dia(), { origen: 'mercado', tipo: 'menor' });
     this.ventas.set(v.reverse());
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

@@ -5,6 +5,7 @@ import { leerNumero, plano, soles } from '../../shared/numeros';
 import { MAX_REDONDEO } from '../../shared/reglas';
 import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
 import { EspecialService, NotificacionYape, Yape } from './especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-especial-yapes',
@@ -14,6 +15,7 @@ import { EspecialService, NotificacionYape, Yape } from './especial.service';
   host: { class: 'pantalla', role: 'main' },
 })
 export class YapesPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(EspecialService);
   private readonly mercado = inject(MercadoService);
 
@@ -23,10 +25,7 @@ export class YapesPage implements OnInit {
   readonly saldos = signal<Saldo[]>([]);
   readonly camal = signal<{ id: number; fecha: string; cliente_id: number | null; total: number; anterior?: number; cobrado: boolean; reemplazada_por?: number | null }[]>([]);
   readonly asignado = signal<Record<number, number>>({});
-  readonly error = signal<string | null>(null);
-  readonly aviso = signal<string | null>(null);
   readonly notifs = signal<NotificacionYape[]>([]);
-  /** Yapes del celular que no se pudieron unir con una venta. */
   readonly sueltas = computed(() => this.notifs().filter((n) => n.estado === 'nueva'));
   readonly pagos = signal<{ venta_id: number; fecha: string; monto: number; metodo: string }[]>([]);
   readonly montos = signal<Record<number, string>>({});
@@ -52,7 +51,6 @@ export class YapesPage implements OnInit {
   sePuedeRedondear(y: Yape): boolean { return this.falta(y) <= MAX_REDONDEO + 0.004; }
   async noLlego(y: Yape): Promise<void> {
     if (!confirm(`¿Quitar el Yape de ${soles(y.monto)} de ${y.nombre_yape}? La deuda se mantiene.`)) return;
-    this.error.set(null);
     try { await this.api.descartarYape(y.id); await this.cargar(); } catch (e) { this.mostrar(e); }
   }
   paga(y: Yape): string {
@@ -67,10 +65,9 @@ export class YapesPage implements OnInit {
 
   async esDe(n: NotificacionYape, v: string): Promise<void> {
     if (!v) return;
-    this.error.set(null);
     try {
       await this.api.asignarNotificacion(n.id, Number(v));
-      this.aviso.set(`Listo. La próxima vez reconozco a "${n.nombre_yape}" solo.`);
+      this.avisos.ok(`Listo. La próxima vez reconozco a "${n.nombre_yape}" solo.`);
       await this.cargar();
     } catch (e) { this.mostrar(e); }
   }
@@ -83,7 +80,6 @@ export class YapesPage implements OnInit {
   asignar(y: Yape, v: string): void { this.asignado.set({ ...this.asignado(), [y.id]: Number(v) }); }
 
   async confirmar(y: Yape, resultado: 'queda_debiendo' | 'redondeado' | null = null): Promise<void> {
-    this.error.set(null);
     try {
       await this.api.confirmarYape(y, { cliente_id: this.clienteDe(y), resultado: this.falta(y) > 0.004 ? resultado ?? 'queda_debiendo' : null });
       await this.cargar();
@@ -106,16 +102,15 @@ export class YapesPage implements OnInit {
 
   async llego(id: number): Promise<void> {
     const monto = leerNumero(this.montoCamal(id));
-    if (monto === null || monto <= 0) return this.error.set('Escribe cuánto pagó.');
+    if (monto === null || monto <= 0) return this.avisos.error('Escribe cuánto pagó.');
     const metodo = this.metodoCamal(id);
-    this.error.set(null);
     this.cobrando.set(id);
     try {
       const queda = await this.api.cobrarCamal(id, monto, metodo);
       const { [id]: _, ...resto } = this.montos();
       this.montos.set(resto);
       const via = metodo === 'efectivo' ? 'en efectivo' : 'por Yape';
-      this.aviso.set(queda > 0.004 ? `Anotado ${soles(monto)} ${via}. Queda debiendo ${soles(queda)}.` : `Anotado ${soles(monto)} ${via}. Ya pagó todo ✓`);
+      this.avisos.ok(queda > 0.004 ? `Anotado ${soles(monto)} ${via}. Queda debiendo ${soles(queda)}.` : `Anotado ${soles(monto)} ${via}. Ya pagó todo ✓`);
       await this.cargar();
     } catch (e) { this.mostrar(e); } finally { this.cobrando.set(null); }
   }
@@ -131,5 +126,5 @@ export class YapesPage implements OnInit {
       this.pagos.set(p); this.notifs.set(n);
     } catch (e) { this.mostrar(e); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

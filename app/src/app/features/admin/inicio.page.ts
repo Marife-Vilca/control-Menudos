@@ -9,6 +9,7 @@ import { EspecialService } from '../especial/especial.service';
 import { AdminService } from './admin.service';
 import { cargarDatos } from './datos';
 import { Datos, cuenta, faltanteCaja } from './finanzas';
+import { AvisosService } from '../../core/avisos.service';
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -21,6 +22,7 @@ const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   host: { class: 'pantalla', role: 'main' },
 })
 export class AdminInicioPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly admin = inject(AdminService);
   private readonly mercado = inject(MercadoService);
   private readonly camal = inject(CamalService);
@@ -39,7 +41,6 @@ export class AdminInicioPage implements OnInit {
   readonly perdidasData = signal<{ txt: string; sub: string; monto: number }[]>([]);
   readonly sinPeso = signal(0);
   readonly rolesHoy = signal({ camal: 0, mercado: 0, especial: 0 });
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
 
   readonly mes = computed(() => (this.datos() ? cuenta(this.datos()!, inicioMes(this.hoy), this.hoy) : null));
@@ -100,6 +101,6 @@ export class AdminInicioPage implements OnInit {
         mercado: d.ventas.filter((v) => v.origen === 'mercado' && enCiclo(v.fecha, this.cicloMercado.desde)).length,
         especial: ultimasPorDestino(o).filter((x) => x.estado === 'enviada').length + yapes.filter((y) => !y.confirmado).length,
       });
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

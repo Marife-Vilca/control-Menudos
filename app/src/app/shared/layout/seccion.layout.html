@@ -36,8 +36,8 @@
           }
         </div>
       }
-      @if (esAdminDeVisita()) {
-        <a routerLink="/admin" class="mosaico">Volver a Admin</a>
+      @if (atajo(); as a) {
+        <a [routerLink]="a.ruta" class="mosaico mosaico--atajo">{{ a.texto }}</a>
       }
       <button type="button" class="salir salir--grande" (click)="salir()"><app-icono nombre="salir" />Salir</button>
     </nav>
@@ -69,8 +69,8 @@
       @if (insignia(item)) { <span class="insignia">{{ insignia(item) }}</span> }
     </a>
   }
-  @if (esAdminDeVisita()) {
-    <a routerLink="/admin" class="nav-item nav-item--volver">← Volver a Admin</a>
+  @if (atajo(); as a) {
+    <a [routerLink]="a.ruta" class="nav-item nav-item--volver">{{ a.texto }}</a>
   }
   <button type="button" class="salir" (click)="salir()"><app-icono nombre="salir" />Salir</button>
 </nav>

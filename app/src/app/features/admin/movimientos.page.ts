@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { diaLargo, hoyISO, sumarDias } from '../../shared/fechas';
 import { soles } from '../../shared/numeros';
 import { AdminService, Movimiento } from './admin.service';
+import { AvisosService } from '../../core/avisos.service';
 
 const TABLAS: Record<string, string> = {
   ventas: 'una venta', venta_lineas: 'una línea de venta', pagos_clientes: 'un pago de cliente', compras_mercado: 'una compra',
@@ -22,12 +23,12 @@ const NO_MOSTRAR = new Set(['venta_lineas', 'compra_lineas', 'pedido_lineas', 'm
   host: { class: 'pantalla', role: 'main' },
 })
 export class MovimientosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(AdminService);
 
   readonly lista = signal<Movimiento[]>([]);
   readonly nombres = signal(new Map<string, string>());
   readonly filtro = signal<'todos' | 'camal' | 'mercado' | 'especial' | 'admin' | 'cambios'>('todos');
-  readonly error = signal<string | null>(null);
   readonly cargando = signal(true);
 
   readonly filtros = [
@@ -79,7 +80,7 @@ export class MovimientosPage implements OnInit {
       const [m, p] = await Promise.all([this.api.movimientos(sumarDias(hoyISO(), -14)), this.api.perfiles()]);
       this.lista.set(m);
       this.nombres.set(new Map(p.map((x) => [x.user_id, x.nombre])));
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
     finally { this.cargando.set(false); }
   }
 }

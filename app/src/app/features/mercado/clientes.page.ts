@@ -5,6 +5,8 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { hoyISO, inicioMes } from '../../shared/fechas';
 import { leerNumero, soles } from '../../shared/numeros';
 import { ClienteM, MercadoLugar, MercadoService, Saldo, Venta } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 const COLORES = [
   { c: '#4FB3E8', n: 'Celeste' }, { c: '#D9619F', n: 'Rosado' }, { c: '#2BB3A6', n: 'Verde agua' },
@@ -19,6 +21,7 @@ const COLORES = [
   host: { class: 'pantalla', role: 'main' },
 })
 export class ClientesPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly colores = COLORES;
@@ -28,7 +31,6 @@ export class ClientesPage implements OnInit {
   readonly verActivos = signal(true);
   readonly nuevo = signal(false);
   readonly yapes = signal<string[]>([]);
-  readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
   readonly soles = soles;
   f = { nombre: '', telefono: '', paga: 'dia' as 'dia' | 'semana', pasaje: '', referido: null as number | null, mercadoId: null as number | null, color: null as string | null, yape: '' };
@@ -49,7 +51,17 @@ export class ClientesPage implements OnInit {
   readonly aporte = (id: number) => this.ventasMes().filter((v) => v.cliente_id === id).reduce((a, v) => a + v.total, 0);
   readonly nombreDe = (id: number | null) => this.clientes().find((c) => c.id === id)?.nombre ?? '';
 
-  async ngOnInit(): Promise<void> { await this.cargar(); }
+  private readonly borrador = borrador('mercado.clientes', {
+    nuevo: this.nuevo,
+    editando: this.editando,
+    yapes: this.yapes,
+    f: { leer: () => this.f, poner: (v: typeof this.f) => (this.f = v) },
+  });
+
+  async ngOnInit(): Promise<void> {
+    await this.cargar();
+    this.borrador.restaurar();
+  }
 
   val(e: Event): string { return (e.target as HTMLInputElement).value; }
   agregarYape(): void {
@@ -63,7 +75,7 @@ export class ClientesPage implements OnInit {
 
   abrirNuevo(): void {
     if (this.nuevo() && !this.editando()) { this.nuevo.set(false); return; }
-    this.editando.set(null); this.f = this.vacio(); this.yapes.set([]); this.nuevo.set(true); this.error.set(null);
+    this.editando.set(null); this.f = this.vacio(); this.yapes.set([]); this.nuevo.set(true);
   }
 
   editar(c: ClienteM): void {
@@ -71,7 +83,7 @@ export class ClientesPage implements OnInit {
     this.f = { nombre: c.nombre, telefono: c.telefono ?? '', paga: c.paga, pasaje: c.pasaje ? c.pasaje.toFixed(2) : '', referido: c.referido_por,
       mercadoId: c.mercado_id, color: c.color, yape: '' };
     this.yapes.set(c.cliente_yapes.map((y) => y.nombre_yape));
-    this.nuevo.set(true); this.error.set(null);
+    this.nuevo.set(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -79,10 +91,9 @@ export class ClientesPage implements OnInit {
 
   async guardar(): Promise<void> {
     const nombre = this.f.nombre.trim();
-    if (!nombre) return this.error.set('Escribe el nombre del cliente.');
+    if (!nombre) return this.avisos.error('Escribe el nombre del cliente.');
     this.agregarYape();
     this.guardando.set(true);
-    this.error.set(null);
     try {
       const datos: Partial<ClienteM> = {
         nombre, telefono: this.f.telefono.trim() || null, paga: this.f.paga, pasaje: leerNumero(this.f.pasaje.replace(/S\/\s*/i, '')) ?? 0,
@@ -117,5 +128,5 @@ export class ClientesPage implements OnInit {
       this.clientes.set(c); this.saldos.set(s); this.ventasMes.set(v); this.mercados.set(m);
     } catch (e) { this.mostrar(e); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

@@ -2,7 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Yapes</h1><span class="sub">Confirma lo que llegó al Yape. Recién ahí cuenta como pagado.</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid">
   <div class="kpi kpi--rol"><span class="kpi__label">Por confirmar</span><span class="kpi__valor">{{ soles(kPend()) }}</span>
@@ -78,7 +77,6 @@
 }
 
 <div class="fila-tarjeta"><h2 class="h2">Ventas del camal</h2><span class="sub sub--chico">Pueden pagar por Yape o Efectivo hasta el día siguiente de la venta.</span></div>
-@if (aviso()) { <p class="aviso-rol" role="status">{{ aviso() }}</p> }
 <section class="tarjeta">
   @for (c of camal(); track c.id) {
     <div class="fila fila--camal">

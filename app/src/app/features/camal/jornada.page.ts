@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { diaLargo, hoyISO } from '../../shared/fechas';
 import { leerNumero, soles } from '../../shared/numeros';
 import { CamalService, DiaCamal, GastoCamal, Jornada, Tarifas, Trabajador } from './camal.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 interface FilaLavador {
   trabajador: Trabajador;
@@ -18,6 +20,7 @@ interface FilaLavador {
   host: { class: 'pantalla', role: 'main' },
 })
 export class JornadaPage implements OnInit, OnDestroy {
+  private readonly avisos = inject(AvisosService);
   private readonly camal = inject(CamalService);
 
   readonly fecha = signal(hoyISO());
@@ -26,7 +29,6 @@ export class JornadaPage implements OnInit, OnDestroy {
   readonly dias = signal<DiaCamal[]>([]);
   readonly gastos = signal<GastoCamal[]>([]);
   readonly tarifas = signal<Tarifas>({ mototaxi_por_menudo: 0, flete_por_viaje: 0, descarne_por_cabeza: 0 });
-  readonly error = signal<string | null>(null);
   /** Cabezas descarnadas: las escribe la usuaria, no se calculan de los menudos. */
   readonly cabezas = signal('');
   readonly guardandoDescarne = signal(false);
@@ -72,7 +74,13 @@ export class JornadaPage implements OnInit, OnDestroy {
     return n !== null && n !== this.descarneGuardado()?.cantidad;
   });
 
+  private readonly borrador = borrador('camal.jornada', {
+    fecha: this.fecha,
+    especial: this.especial,
+  });
+
   async ngOnInit(): Promise<void> {
+    this.borrador.restaurar();
     await this.cargar();
   }
 
@@ -117,19 +125,18 @@ export class JornadaPage implements OnInit, OnDestroy {
       });
       this.gastos.set(await this.camal.gastos(this.fecha(), this.fecha(), this.especial()));
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.');
     }
   }
 
   async guardarDescarne(): Promise<void> {
     const cantidad = this.cabezasNum();
     if (cantidad === null) {
-      this.error.set('Escribe cuántas cabezas se descarnaron (número entero).');
+      this.avisos.error('Escribe cuántas cabezas se descarnaron (número entero).');
       return;
     }
     const tarifa = this.tarifas().descarne_por_cabeza;
     this.guardandoDescarne.set(true);
-    this.error.set(null);
     try {
       await this.camal.guardarGasto({
         id: this.descarneGuardado()?.id, fecha: this.fecha(), especial: this.especial(), tipo: 'descarne',
@@ -137,7 +144,7 @@ export class JornadaPage implements OnInit, OnDestroy {
       });
       this.gastos.set(await this.camal.gastos(this.fecha(), this.fecha(), this.especial()));
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
       this.guardandoDescarne.set(false);
     }
@@ -157,7 +164,7 @@ export class JornadaPage implements OnInit, OnDestroy {
     try {
       await this.camal.guardarJornada(j);
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.');
     }
   }
 
@@ -188,7 +195,6 @@ export class JornadaPage implements OnInit, OnDestroy {
   }
 
   private async cargar(): Promise<void> {
-    this.error.set(null);
     try {
       const f = this.fecha();
       const [trab, jor, dias, gastos, tarifas] = await Promise.all([
@@ -210,7 +216,7 @@ export class JornadaPage implements OnInit, OnDestroy {
       );
       await this.sincronizarGastos();
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.');
+      this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.');
     }
   }
 }

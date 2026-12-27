@@ -6,7 +6,6 @@
   </div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid">
   <a routerLink="/especial/ordenes" class="kpi kpi--rol"><span class="kpi__label">Por pagar</span><span class="kpi__valor">{{ soles(porPagar()) }}</span><span class="kpi__sub">{{ pendientes().length }} órdenes del camal</span></a>

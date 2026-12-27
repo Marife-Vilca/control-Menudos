@@ -3,7 +3,6 @@
   <button type="button" class="btn btn--sombra" (click)="nuevo.set(!nuevo())">+ Nuevo producto</button>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 @if (nuevo()) {
   <form class="tarjeta form-caja" (ngSubmit)="crear()">

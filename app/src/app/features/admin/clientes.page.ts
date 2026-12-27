@@ -4,6 +4,7 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { deISO, hoyISO, sumarDias } from '../../shared/fechas';
 import { soles, solesRedondo } from '../../shared/numeros';
 import { ClienteM, MercadoService, Venta } from '../mercado/mercado.service';
+import { AvisosService } from '../../core/avisos.service';
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -16,6 +17,7 @@ const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   host: { class: 'pantalla', role: 'main' },
 })
 export class AdminClientesPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly hoy = hoyISO();
@@ -24,7 +26,6 @@ export class AdminClientesPage implements OnInit {
   readonly ventas = signal<Venta[]>([]);
   readonly primera = signal(new Map<number, string>());
   readonly guardando = signal<number | null>(null);
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
 
   private delAnio = computed(() => this.ventas().filter((v) => v.fecha.startsWith(this.anio)));
@@ -91,15 +92,15 @@ export class AdminClientesPage implements OnInit {
       const p = new Map<number, string>();
       for (const x of v) if (x.cliente_id && (!p.has(x.cliente_id) || p.get(x.cliente_id)! > x.fecha)) p.set(x.cliente_id, x.fecha);
       this.primera.set(p);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 
   async cambiarActivo(c: ClienteM): Promise<void> {
-    this.guardando.set(c.id); this.error.set(null);
+    this.guardando.set(c.id);
     try {
       await this.api.actualizarCliente(c.id, { activo: !c.activo });
       this.clientes.update((xs) => xs.map((x) => (x.id === c.id ? { ...x, activo: !c.activo } : x)));
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     finally { this.guardando.set(null); }
   }
 }

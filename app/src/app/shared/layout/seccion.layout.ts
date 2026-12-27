@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { InsigniasService } from '../../core/insignias.service';
 import { ItemMenu, SECCIONES, SeccionRol } from '../../core/navegacion';
-import { Rol } from '../../core/roles';
+import { Rol, otrasSecciones } from '../../core/roles';
 import { IconoComponent } from '../components/icono.component';
 
 /** Marco de cada rol: menú lateral (computadora), barra y menú inferior (celular), Salir. */
@@ -38,9 +38,15 @@ export class SeccionLayout {
   protected readonly principales = computed(() => this.agrupar().principales);
   protected readonly grupos = computed(() => this.agrupar().grupos);
   protected readonly menuAbierto = signal(false);
-  protected readonly esAdminDeVisita = computed(
-    () => this.auth.rol() === 'admin' && this.seccion().rol !== 'admin',
-  );
+  /** Camal puede ir a Mercado y volver; quien está de visita puede regresar a su sección. */
+  protected readonly atajo = computed(() => {
+    const propio = this.auth.rol();
+    if (!propio) return null;
+    if (this.seccion().rol !== propio) return { ruta: '/' + propio, texto: '← Volver a ' + SECCIONES[propio].nombre };
+    // El admin ya tiene su propio panel para mirar cada rol.
+    const otra = propio === 'admin' ? undefined : otrasSecciones(propio)[0];
+    return otra ? { ruta: '/' + otra, texto: 'Ir a ' + SECCIONES[otra].nombre + ' →' } : null;
+  });
 
   protected readonly tituloPagina = toSignal(
     this.router.events.pipe(

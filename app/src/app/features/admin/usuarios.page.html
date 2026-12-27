@@ -4,10 +4,6 @@
     <button type="button" class="primario" (click)="abrirNuevo()">+ Nuevo usuario</button>
   </header>
 
-  @if (mensaje(); as m) {
-    <p class="aviso" [class.aviso--error]="m.tipo === 'error'" role="status">{{ m.texto }}</p>
-  }
-
   @if (mostrarNuevo()) {
     <form class="tarjeta nuevo" (ngSubmit)="crear()">
       <h2>Nuevo usuario</h2>

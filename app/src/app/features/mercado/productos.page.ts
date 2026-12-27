@@ -4,6 +4,7 @@ import { AvatarComponent } from '../../shared/components/avatar.component';
 import { leerNumero, soles } from '../../shared/numeros';
 import { Producto } from '../camal/camal.service';
 import { ClienteM, MercadoService, PrecioEspecial } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
 
 type ProductoM = Producto & { muestra_kilos: boolean };
 
@@ -15,13 +16,13 @@ type ProductoM = Producto & { muestra_kilos: boolean };
   host: { class: 'pantalla', role: 'main' },
 })
 export class ProductosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly productos = signal<ProductoM[]>([]);
   readonly clientes = signal<ClienteM[]>([]);
   readonly especiales = signal<PrecioEspecial[]>([]);
   readonly nuevo = signal(false);
-  readonly error = signal<string | null>(null);
   readonly partes = [{ n: 1, txt: 'Entero' }, { n: 2, txt: '½' }, { n: 3, txt: '⅓' }];
   readonly soles = soles;
   nombreNuevo = '';
@@ -57,7 +58,7 @@ export class ProductosPage implements OnInit {
 
   async guardarEspecial(): Promise<void> {
     const precio = leerNumero(this.esp.precio);
-    if (!this.esp.cliente || !this.esp.producto || precio === null) return this.error.set('Elige casera, producto y precio.');
+    if (!this.esp.cliente || !this.esp.producto || precio === null) return this.avisos.error('Elige casera, producto y precio.');
     try {
       await this.api.guardarPrecioEspecial({ cliente_id: this.esp.cliente, producto_id: this.esp.producto, precio });
       this.esp.precio = '';
@@ -70,7 +71,6 @@ export class ProductosPage implements OnInit {
   }
 
   private async cargar(): Promise<void> {
-    this.error.set(null);
     try {
       const [p, c, e] = await Promise.all([this.api.productos(), this.api.clientes(), this.api.preciosEspeciales()]);
       this.productos.set(p as ProductoM[]);
@@ -80,5 +80,5 @@ export class ProductosPage implements OnInit {
       if (!this.esp.producto && p.length) this.esp.producto = p[0].id;
     } catch (er) { this.mostrar(er); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

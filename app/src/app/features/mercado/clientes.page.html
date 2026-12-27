@@ -16,7 +16,6 @@
   <a class="chip chip-boton chip--link" routerLink="/mercado/mercados">✎ Agregar o editar mercados</a>
 </div>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 @if (nuevo()) {
   <form class="tarjeta" (ngSubmit)="guardar()">

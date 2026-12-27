@@ -2,6 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { diaLargo, hoyISO, lunesDe, sumarDias } from '../../shared/fechas';
 import { leerNumero, soles } from '../../shared/numeros';
 import { Atajo, Gasto, MercadoService } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 type Cat = 'negocio' | 'casa';
 
@@ -12,6 +14,7 @@ type Cat = 'negocio' | 'casa';
   host: { class: 'pantalla', role: 'main' },
 })
 export class GastosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly hoy = hoyISO();
@@ -24,8 +27,6 @@ export class GastosPage implements OnInit {
   readonly editando = signal(false);
   readonly creando = signal(false);
   readonly semana = signal<Gasto[]>([]);
-  readonly recien = signal(false);
-  readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
   otroNombre = '';
   otroMonto = '';
@@ -44,10 +45,22 @@ export class GastosPage implements OnInit {
   ]);
   readonly pendTotal = computed(() => this.pend().reduce((a, g) => a + g.monto, 0));
 
+  private readonly borrador = borrador('mercado.gastos', {
+    cat: this.cat,
+    marcados: this.marcados,
+    otros: this.otros,
+    creando: this.creando,
+    otroNombre: { leer: () => this.otroNombre, poner: (v: typeof this.otroNombre) => (this.otroNombre = v) },
+    otroMonto: { leer: () => this.otroMonto, poner: (v: typeof this.otroMonto) => (this.otroMonto = v) },
+    nuevaNombre: { leer: () => this.nuevaNombre, poner: (v: typeof this.nuevaNombre) => (this.nuevaNombre = v) },
+    nuevaMonto: { leer: () => this.nuevaMonto, poner: (v: typeof this.nuevaMonto) => (this.nuevaMonto = v) },
+  });
+
   async ngOnInit(): Promise<void> {
     try {
       const [n, c] = await Promise.all([this.api.atajos('negocio'), this.api.atajos('casa')]);
       this.atajos.set({ negocio: n, casa: c });
+      this.borrador.restaurar();
       await this.cargar();
     } catch (e) { this.mostrar(e); }
   }
@@ -64,7 +77,7 @@ export class GastosPage implements OnInit {
     const nombre = input.value.trim();
     if (!nombre) {
       input.value = a.nombre ?? '';
-      return this.error.set('La tarjeta necesita un nombre.');
+      return this.avisos.error('La tarjeta necesita un nombre.');
     }
     await this.cambiarTarjeta(a, { nombre });
   }
@@ -73,7 +86,7 @@ export class GastosPage implements OnInit {
     const monto = leerNumero(input.value);
     if (!monto || monto <= 0) {
       input.value = String(a.monto);
-      return this.error.set('Escribe un monto mayor que cero.');
+      return this.avisos.error('Escribe un monto mayor que cero.');
     }
     await this.cambiarTarjeta(a, { monto });
   }
@@ -81,8 +94,7 @@ export class GastosPage implements OnInit {
   async crearTarjeta(): Promise<void> {
     const nombre = this.nuevaNombre.trim();
     const monto = leerNumero(this.nuevaMonto);
-    if (!nombre || !monto || monto <= 0) return this.error.set('Escribe el nombre y el monto de la tarjeta.');
-    this.error.set(null);
+    if (!nombre || !monto || monto <= 0) return this.avisos.error('Escribe el nombre y el monto de la tarjeta.');
     const cat = this.cat();
     try {
       const orden = Math.max(0, ...this.atajos()[cat].map((x) => x.orden)) + 1;
@@ -105,7 +117,6 @@ export class GastosPage implements OnInit {
   }
 
   private async cambiarTarjeta(a: Atajo, cambios: Partial<Pick<Atajo, 'nombre' | 'monto'>>): Promise<void> {
-    this.error.set(null);
     const cat = a.tipo as Cat;
     try {
       await this.api.actualizarAtajo(a.id, cambios);
@@ -119,8 +130,7 @@ export class GastosPage implements OnInit {
 
   agregarOtro(): void {
     const n = leerNumero(this.otroMonto);
-    if (!this.otroNombre.trim() || !n || n <= 0) return this.error.set('Escribe qué pagaste y cuánto.');
-    this.error.set(null);
+    if (!this.otroNombre.trim() || !n || n <= 0) return this.avisos.error('Escribe qué pagaste y cuánto.');
     this.otros.set([...this.otros(), { cat: this.cat(), nombre: this.otroNombre.trim(), monto: n }]);
     this.otroNombre = '';
     this.otroMonto = '';
@@ -132,8 +142,7 @@ export class GastosPage implements OnInit {
       await this.api.crearGastos(this.pend().map((g) => ({ fecha: this.hoy, categoria: g.cat, descripcion: g.nombre, monto: g.monto })));
       this.marcados.set(new Set());
       this.otros.set([]);
-      this.recien.set(true);
-      setTimeout(() => this.recien.set(false), 2500);
+      this.avisos.ok('Gastos guardados.');
       await this.cargar();
     } catch (e) { this.mostrar(e); } finally { this.guardando.set(false); }
   }
@@ -145,5 +154,5 @@ export class GastosPage implements OnInit {
   private async cargar(): Promise<void> {
     this.semana.set(await this.api.gastos(this.lunes, sumarDias(this.lunes, 6)));
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

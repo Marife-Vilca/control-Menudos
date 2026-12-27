@@ -7,6 +7,7 @@ import { ClienteM, MercadoService, Saldo } from '../mercado/mercado.service';
 import { EspecialService } from '../especial/especial.service';
 import { cargarDatos } from './datos';
 import { Datos, cuenta } from './finanzas';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-admin-finanzas',
@@ -16,6 +17,7 @@ import { Datos, cuenta } from './finanzas';
   host: { class: 'pantalla', role: 'main' },
 })
 export class FinanzasPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly mercado = inject(MercadoService);
   private readonly camal = inject(CamalService);
   private readonly especial = inject(EspecialService);
@@ -30,7 +32,6 @@ export class FinanzasPage implements OnInit {
   readonly provs = signal<Proveedor[]>([]);
   readonly trabs = signal<Trabajador[]>([]);
   readonly ordenes = signal<OrdenPago[]>([]);
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
   readonly textoMes = (iso: string) => textoMes(iso).split(' ')[0];
 
@@ -86,6 +87,6 @@ export class FinanzasPage implements OnInit {
         this.camal.proveedores(), this.camal.trabajadores(), this.especial.ordenes(),
       ]);
       this.datos.set(d); this.clientes.set(cl); this.saldos.set(s); this.provs.set(p); this.trabs.set(t); this.ordenes.set(o);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

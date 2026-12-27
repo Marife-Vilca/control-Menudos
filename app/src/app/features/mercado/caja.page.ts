@@ -4,6 +4,8 @@ import { diaCorto, diaLargo, hoyISO } from '../../shared/fechas';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { movimientosCaja } from './caja-movimientos';
 import { Caja, MercadoService } from './mercado.service';
+import { AvisosService } from '../../core/avisos.service';
+import { borrador } from '../../core/borrador';
 
 @Component({
   selector: 'app-mercado-caja',
@@ -13,6 +15,7 @@ import { Caja, MercadoService } from './mercado.service';
   host: { class: 'pantalla', role: 'main' },
 })
 export class CajaPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(MercadoService);
 
   readonly hoy = hoyISO();
@@ -24,8 +27,6 @@ export class CajaPage implements OnInit {
   readonly contado = signal('');
   readonly deja = signal('');
   readonly movs = signal<{ txt: string; monto: number }[]>([]);
-  readonly error = signal<string | null>(null);
-  readonly ok = signal<string | null>(null);
   readonly soles = soles;
   readonly diaCorto = diaCorto;
 
@@ -38,6 +39,13 @@ export class CajaPage implements OnInit {
     const d = this.diferencia();
     if (Math.abs(d) < 0.005) return '✓ Cuadra exacto.';
     return d > 0 ? `Sobran ${soles(d)}.` : `Faltan ${soles(-d)}.`;
+  });
+
+  private readonly borrador = borrador('mercado.caja', {
+    inicio: this.inicio,
+    editarInicio: this.editarInicio,
+    contado: this.contado,
+    deja: this.deja,
   });
 
   async ngOnInit(): Promise<void> {
@@ -57,6 +65,7 @@ export class CajaPage implements OnInit {
       } else if (a?.sencillo_manana) {
         this.inicio.set(a.sencillo_manana.toFixed(2));
       }
+      this.borrador.restaurar();
       this.movs.set(movimientosCaja({ ventas, pagos, gastos, compras, pagosProveedores }).filter((m) => Math.abs(m.monto) > 0.004));
     } catch (e) { this.mostrar(e); }
   }
@@ -70,7 +79,7 @@ export class CajaPage implements OnInit {
   }
 
   cerrar(): Promise<void> {
-    if (this.contado() === '') return Promise.resolve(this.error.set('Cuenta la plata primero.'));
+    if (this.contado() === '') return Promise.resolve(this.avisos.error('Cuenta la plata primero.'));
     return this.guardar({
       sencillo_inicial: this.sencillo(), contado: leerNumero(this.contado()), sencillo_manana: leerNumero(this.deja()) ?? 0,
       se_llevo_a_casa: this.llevaCasa(), nota: this.resTxt(),
@@ -78,7 +87,6 @@ export class CajaPage implements OnInit {
   }
 
   private async guardar(cambios: Partial<Caja>, msg: string): Promise<void> {
-    this.error.set(null);
     try {
       const actual = this.caja();
       await this.api.guardarCaja({
@@ -86,9 +94,9 @@ export class CajaPage implements OnInit {
         sencillo_manana: actual?.sencillo_manana ?? null, se_llevo_a_casa: actual?.se_llevo_a_casa ?? null, nota: actual?.nota ?? null, ...cambios,
       });
       this.caja.set(await this.api.caja(this.hoy));
-      this.ok.set(msg);
+      this.avisos.ok(msg);
     } catch (e) { this.mostrar(e); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
   readonly plano = plano;
 }

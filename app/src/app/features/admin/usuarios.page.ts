@@ -4,6 +4,7 @@ import { AuthService, Perfil } from '../../core/auth.service';
 import { ROLES, Rol, RolInfo } from '../../core/roles';
 import { PATRON_USUARIO, normalizarUsuario } from '../../core/usuario';
 import { UsuariosService } from '../../core/usuarios.service';
+import { AvisosService } from '../../core/avisos.service';
 
 @Component({
   selector: 'app-usuarios',
@@ -12,6 +13,7 @@ import { UsuariosService } from '../../core/usuarios.service';
   styleUrl: './usuarios.page.scss',
 })
 export class UsuariosPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly servicio = inject(UsuariosService);
   private readonly auth = inject(AuthService);
 
@@ -19,7 +21,6 @@ export class UsuariosPage implements OnInit {
   readonly lista = signal<Perfil[]>([]);
   readonly cargando = signal(true);
   readonly ocupado = signal<string | null>(null); // user_id en proceso, o 'nuevo'
-  readonly mensaje = signal<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   readonly mostrarNuevo = signal(false);
   readonly claveDe = signal<string | null>(null); // user_id al que se le cambia la contraseña
 
@@ -47,7 +48,6 @@ export class UsuariosPage implements OnInit {
   abrirNuevo(): void {
     this.nuevo = { nombre: '', usuario: '', clave: '', rol: 'mercado' };
     this.mostrarNuevo.set(true);
-    this.mensaje.set(null);
   }
 
   async crear(): Promise<void> {
@@ -98,10 +98,9 @@ export class UsuariosPage implements OnInit {
 
   private async hacer(id: string, accion: () => Promise<string>): Promise<void> {
     this.ocupado.set(id);
-    this.mensaje.set(null);
     try {
       const texto = await accion();
-      this.mensaje.set({ tipo: 'ok', texto });
+      this.avisos.ok(texto);
       await this.recargar();
     } catch (e) {
       this.error(e instanceof Error ? e.message : 'Algo salió mal.');
@@ -121,6 +120,6 @@ export class UsuariosPage implements OnInit {
   }
 
   private error(texto: string): void {
-    this.mensaje.set({ tipo: 'error', texto });
+    this.avisos.error(texto);
   }
 }

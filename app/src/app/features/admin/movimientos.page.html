@@ -2,7 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Movimientos</h1><span class="sub">Quién hizo cada cosa. Los cambios y borrados se marcan.</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <div class="filtros" role="radiogroup" aria-label="Filtrar">
   @for (f of filtros; track f.id) { <button type="button" role="radio" class="filtro" [class.on]="filtro() === f.id" [attr.aria-checked]="filtro() === f.id" (click)="filtro.set(f.id)">{{ f.txt }}</button> }

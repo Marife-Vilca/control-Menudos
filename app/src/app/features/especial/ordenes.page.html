@@ -2,8 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Órdenes de pago</h1><span class="sub">Las manda el Camal. Tú pagas y pones ✓.</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
-@if (ok()) { <p class="aviso-rol" role="status">✓ {{ ok() }}</p> }
 
 <section class="kpi-grid">
   <div class="kpi kpi--rol"><span class="kpi__label">Por pagar</span><span class="kpi__valor">{{ soles(kPagar()) }}</span><span class="kpi__sub">{{ pendientes().length }} orden{{ pendientes().length === 1 ? '' : 'es' }} del camal</span></div>

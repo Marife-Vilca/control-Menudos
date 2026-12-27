@@ -10,7 +10,6 @@
   <a routerLink="/camal/registrar" class="btn btn--sombra">+ Registrar día</a>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid" aria-label="Resumen">
   <div class="kpi kpi--rol"><span class="kpi__label">Menudos</span><span class="kpi__valor">{{ kpis().n }}</span><span class="kpi__sub">{{ kpis().sub }}</span></div>

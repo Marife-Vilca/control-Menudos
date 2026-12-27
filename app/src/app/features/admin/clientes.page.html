@@ -2,7 +2,6 @@
   <div class="cabecera__txt"><h1 class="titulo">Clientes</h1><span class="sub">Quién compra, cuándo compra más, quién es nuevo y quién ya no viene.</span></div>
 </header>
 
-@if (error()) { <p class="aviso-error" role="alert">{{ error() }}</p> }
 
 <section class="kpi-grid">
   @for (k of kpis(); track k.txt; let i = $index) {

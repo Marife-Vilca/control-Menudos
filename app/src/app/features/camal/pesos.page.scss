@@ -13,3 +13,30 @@
   &__cuerpo { display: flex; flex-direction: column; gap: 14px; }
   &__pie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; .sub { font-size: 13px; margin-right: auto; } }
 }
+.filtro { align-self: flex-start; }
+.grupo {
+  display: flex; flex-direction: column; gap: 12px;
+  &__fecha {
+    display: flex; align-items: center; gap: 12px; margin: 8px 0 0; font-size: 14px; font-weight: 800; color: var(--cd);
+    span::first-letter { text-transform: uppercase; }
+    span { display: inline-block; }
+    &::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: var(--line2); }
+  }
+}
+.edicion {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  &__campo {
+    display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: #5B6178;
+    input { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line2); border-radius: 12px; background: var(--field); }
+  }
+  &__guardar { margin-left: auto; }
+}
+.pasos-n {
+  display: flex; align-items: center; gap: 4px; color: #1B1F33;
+  button {
+    width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--cs); color: var(--cd);
+    font-size: 20px; font-weight: 800; cursor: pointer;
+  }
+  strong { min-width: 40px; text-align: center; font-size: 18px; }
+}
+@media (max-width: 480px) { .edicion__guardar { width: 100%; } }

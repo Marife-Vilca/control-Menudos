@@ -17,3 +17,18 @@ export const ROLES: readonly RolInfo[] = [
 export function esRol(valor: unknown): valor is Rol {
   return ROLES.some((r) => r.id === valor);
 }
+
+const ACCESOS: Record<Rol, readonly Rol[]> = {
+  camal: ['mercado'],
+  mercado: [],
+  especial: [],
+  admin: ['camal', 'mercado', 'especial'],
+};
+
+export function otrasSecciones(rol: Rol): readonly Rol[] {
+  return ACCESOS[rol];
+}
+
+export function puedeEntrar(rol: Rol | null, seccion: Rol): boolean {
+  return !!rol && (rol === seccion || ACCESOS[rol].includes(seccion));
+}

@@ -5,6 +5,7 @@ import { soles } from '../../shared/numeros';
 import { movimientosCaja } from '../mercado/caja-movimientos';
 import { Compra, Gasto, MercadoService, PagoCliente, PagoProveedor, ProveedorM, Venta } from '../mercado/mercado.service';
 import { EspecialService } from './especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 type Revision = 'si_pago' | 'no_cuadra' | null;
 type CajaFila = Awaited<ReturnType<EspecialService['cajas']>>[number];
@@ -17,6 +18,7 @@ type CajaFila = Awaited<ReturnType<EspecialService['cajas']>>[number];
   host: { class: 'pantalla', role: 'main' },
 })
 export class RevisarMercadoPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(EspecialService);
   private readonly mercado = inject(MercadoService);
 
@@ -29,7 +31,6 @@ export class RevisarMercadoPage implements OnInit {
   readonly pagosClientes = signal<PagoCliente[]>([]);
   readonly gastos = signal<Gasto[]>([]);
   readonly abiertos = signal<Set<number>>(new Set());
-  readonly error = signal<string | null>(null);
   readonly soles = soles;
 
   readonly pagos = computed(() => [
@@ -74,7 +75,6 @@ export class RevisarMercadoPage implements OnInit {
   }
 
   async revisar(p: { id: number; tipo: 'compra' | 'pago' }, r: 'si_pago' | 'no_cuadra'): Promise<void> {
-    this.error.set(null);
     try {
       if (p.tipo === 'compra') await this.api.revisarCompra(p.id, r); else await this.api.revisarPagoProveedor(p.id, r);
       await this.cargar();
@@ -98,5 +98,5 @@ export class RevisarMercadoPage implements OnInit {
       this.pagosClientes.set(pc); this.gastos.set(g);
     } catch (e) { this.mostrar(e); }
   }
-  private mostrar(e: unknown): void { this.error.set(e instanceof Error ? e.message : 'Algo salió mal.'); }
+  private mostrar(e: unknown): void { this.avisos.error(e instanceof Error ? e.message : 'Algo salió mal.'); }
 }

@@ -6,6 +6,7 @@ import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { CamalService, DiaCamal, GastoCamal, Jornada, OrdenPago, Proveedor, costoDia, ultimasPorDestino } from '../camal/camal.service';
 import { EspecialService } from './especial.service';
+import { AvisosService } from '../../core/avisos.service';
 
 type Metodo = 'yape' | 'efectivo' | 'transferencia';
 
@@ -17,6 +18,7 @@ type Metodo = 'yape' | 'efectivo' | 'transferencia';
   host: { class: 'pantalla', role: 'main' },
 })
 export class OrdenesPage implements OnInit {
+  private readonly avisos = inject(AvisosService);
   private readonly api = inject(EspecialService);
   private readonly camal = inject(CamalService);
   private readonly ticketCmp = viewChild(TicketManoComponent);
@@ -31,8 +33,6 @@ export class OrdenesPage implements OnInit {
   readonly sel = signal<number | null>(null);
   readonly metodo = signal<Metodo>('yape');
   readonly pago = signal('');
-  readonly error = signal<string | null>(null);
-  readonly ok = signal<string | null>(null);
   readonly guardando = signal(false);
   readonly soles = soles;
   readonly plano = plano;
@@ -98,21 +98,20 @@ export class OrdenesPage implements OnInit {
 
   async pagar(): Promise<void> {
     const o = this.actual();
-    if (!o || this.montoPago() <= 0) return this.error.set('Escribe cuánto pagaste.');
+    if (!o || this.montoPago() <= 0) return this.avisos.error('Escribe cuánto pagaste.');
     this.guardando.set(true);
-    this.error.set(null);
     try {
       await this.api.pagarOrden(o.id, this.metodo(), Math.min(this.montoPago(), o.total));
-      this.ok.set(`${this.nombre(o)}: pagado ✓${this.falta() > 0 ? ` (quedan ${soles(this.falta())} para la próxima semana)` : ''}`);
+      this.avisos.ok(`${this.nombre(o)}: pagado ✓${this.falta() > 0 ? ` (quedan ${soles(this.falta())} para la próxima semana)` : ''}`);
       this.pago.set('');
       this.sel.set(null);
       await this.cargar();
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { this.guardando.set(false); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { this.guardando.set(false); }
   }
 
   async imagen(): Promise<void> {
     const el = this.ticketCmp()?.el.nativeElement as HTMLElement | undefined;
-    if (el) await guardarComoImagen(el, `orden-${this.ticket()?.nombre ?? ''}`).catch(() => this.error.set('No se pudo crear la imagen.'));
+    if (el) await guardarComoImagen(el, `orden-${this.ticket()?.nombre ?? ''}`).catch(() => this.avisos.error('No se pudo crear la imagen.'));
   }
 
   private async cargar(): Promise<void> {
@@ -121,6 +120,6 @@ export class OrdenesPage implements OnInit {
       const hasta = sumarDias(this.lunes, 6);
       const [o, p, d, j, g] = await Promise.all([this.api.ordenes(), this.camal.proveedores(), this.camal.dias(desde, hasta), this.camal.jornadas(desde, hasta), this.camal.gastos(desde, hasta)]);
       this.ordenes.set(o); this.proveedores.set(p); this.dias.set(d); this.jornadas.set(j); this.gastos.set(g);
-    } catch (e) { this.error.set(e instanceof Error ? e.message : 'No se pudo cargar.'); }
+    } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo cargar.'); }
   }
 }

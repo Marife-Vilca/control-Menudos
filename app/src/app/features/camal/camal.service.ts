@@ -260,6 +260,13 @@ export class CamalService {
     this.ok(await this.sb.from('menudos').insert(filas), 'guardar los menudos');
   }
 
+  /** Corrige fecha y cantidad de menudos. Devuelve los avisos que haya que mostrar. */
+  async editarDia(diaId: number, fecha: string, cantidad: number): Promise<string[]> {
+    const r = await this.sb.rpc('editar_dia_camal', { p_dia: diaId, p_fecha: fecha, p_cantidad: cantidad });
+    if (r.error) throw new Error(r.error.message);
+    return (r.data as string[] | null) ?? [];
+  }
+
   async guardarPesos(pesos: { id: number; peso_kg: number }[]): Promise<void> {
     for (const p of pesos) {
       this.ok(await this.sb.from('menudos').update({ peso_kg: p.peso_kg }).eq('id', p.id), 'guardar los pesos');
