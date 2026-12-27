@@ -54,7 +54,10 @@ export interface Saldo {
   debe: number;
   origen: string;
 }
-export interface PagoCliente { id: number; cliente_id: number; venta_id: number | null; fecha: string; monto: number; metodo: string }
+export interface PagoCliente {
+  id: number; cliente_id: number; venta_id: number | null; fecha: string; monto: number; metodo: string;
+  recibido_por?: string | null;
+}
 
 /** Yape anotado que Especial todavía no confirma. */
 export interface YapePendiente { id: number; cliente_id: number | null; venta_id: number | null; monto: number }

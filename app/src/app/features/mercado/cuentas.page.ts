@@ -7,6 +7,7 @@ import { guardarComoImagen } from '../../shared/imagen';
 import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, Compra, MercadoService, PagoCliente, PagoProveedor, ProveedorM, Saldo, Venta, YapePendiente } from './mercado.service';
 import { armarTicket, armarTicketSemanal, preguntaEliminar } from './tickets';
+import { AuthService } from '../../core/auth.service';
 import { AvisosService } from '../../core/avisos.service';
 import { borrador } from '../../core/borrador';
 
@@ -37,6 +38,7 @@ interface Item {
 })
 export class CuentasPage implements OnInit {
   private readonly avisos = inject(AvisosService);
+  private readonly auth = inject(AuthService);
   private readonly api = inject(MercadoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -318,7 +320,7 @@ export class CuentasPage implements OnInit {
       }
       this.pagando.set(false);
       this.avisos.ok(a.pagar.tipo === 'cliente' && this.pagoMetodo() === 'yape'
-        ? `Yape de ${soles(monto)} anotado. Se descuenta cuando Especial lo confirme.`
+        ? `Yape de ${soles(monto)} anotado.` + (this.auth.rol() === 'camal' ? '' : ' Se descuenta cuando Especial lo confirme.')
         : `Pago de ${soles(monto)} registrado.`);
       await this.cargar(this.filtroCliente());
     } catch (e) { this.avisos.error(e instanceof Error ? e.message : 'No se pudo registrar.'); }

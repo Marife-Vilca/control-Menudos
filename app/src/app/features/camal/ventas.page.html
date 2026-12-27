@@ -1,7 +1,7 @@
 <header class="cabecera">
   <div class="cabecera__txt">
     <h1 class="titulo">Ventas</h1>
-    <span class="sub">Solo en soles · se paga por Yape o Efectivo a Especial hasta el día siguiente</span>
+    <span class="sub">Solo en soles · los pagos en Yape o efectivo se descuentan antes del ticket nuevo</span>
   </div>
 </header>
 
@@ -11,6 +11,8 @@
   <div class="kpi kpi--arena"><span class="kpi__label">Por cobrar (camal)</span><span class="kpi__valor">{{ soles(kpis().esperando) }}</span><span class="kpi__sub">{{ kpis().nEsperando }} cuenta{{ kpis().nEsperando === 1 ? '' : 's' }}</span></div>
   <div class="kpi"><span class="kpi__label">Cobrado esta semana ✓</span><span class="kpi__valor">{{ soles(kpis().cobrado) }}</span></div>
 </section>
+
+<app-dinero-camal [version]="version()" (cambio)="recargar()" />
 
 @if (editandoId(); as eid) {
   <div class="edit-banner" role="status">
@@ -38,6 +40,14 @@
         </form>
       }
     </section>
+
+    @if (cli(); as id) {
+      @if (!editandoId()) {
+        <section class="tarjeta">
+          <app-cuenta-camal [clienteId]="id" [deuda]="anteriorCamalCliente()" [version]="version()" (cambio)="recargar()" />
+        </section>
+      }
+    }
 
     <section class="tarjeta">
       <div class="fila-paso">

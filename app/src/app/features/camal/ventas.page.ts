@@ -9,6 +9,8 @@ import { leerNumero, plano, soles } from '../../shared/numeros';
 import { ClienteM, MercadoService, PagoCliente, Saldo, Venta } from '../mercado/mercado.service';
 import { armarTicket, preguntaEliminar } from '../mercado/tickets';
 import { CamalService, Producto } from './camal.service';
+import { CuentaCamalComponent } from './cuenta-camal.component';
+import { DineroCamalComponent } from './dinero-camal.component';
 import { AvisosService } from '../../core/avisos.service';
 import { borrador } from '../../core/borrador';
 
@@ -25,7 +27,7 @@ interface PreviewTicket {
 
 @Component({
   selector: 'app-camal-ventas',
-  imports: [FormsModule, AvatarComponent, SelectorClienteComponent, TicketManoComponent],
+  imports: [FormsModule, AvatarComponent, SelectorClienteComponent, TicketManoComponent, CuentaCamalComponent, DineroCamalComponent],
   templateUrl: './ventas.page.html',
   styleUrls: ['../mercado/mercado.scss', './ventas.page.scss'],
   host: { class: 'pantalla', role: 'main' },
@@ -45,6 +47,9 @@ export class VentasPage implements OnInit {
   readonly ventas = signal<Venta[]>([]);
   readonly saldos = signal<Saldo[]>([]);
   readonly pagosVentas = signal<PagoCliente[]>([]);
+
+  /** Sube en cada recarga para que los cobros se vuelvan a consultar. */
+  readonly version = signal(0);
 
   readonly cli = signal<number | null>(null);
   readonly fecha = signal(this.hoy);
@@ -429,6 +434,15 @@ export class VentasPage implements OnInit {
     }
   }
 
+  /** Después de anotar o borrar un pago. */
+  async recargar(): Promise<void> {
+    try {
+      await this.cargarVentas();
+    } catch (e) {
+      this.mostrar(e);
+    }
+  }
+
   private async cargarVentas(): Promise<void> {
     const d = this.filtroDesde();
     const h = this.filtroHasta();
@@ -444,6 +458,7 @@ export class VentasPage implements OnInit {
     this.ventas.set(ordenadas);
     this.saldos.set(saldos);
     this.pagosVentas.set(await this.mercado.pagosDeVentas(ordenadas.map((v) => v.id)));
+    this.version.update((n) => n + 1);
   }
 
   private mostrar(e: unknown): void {
